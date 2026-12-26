@@ -1,0 +1,20 @@
+# Documentation index
+
+All project documentation is kept directly in this folder, with one file per subject. Dates use `YYYY-MM-DD`; never record passwords, access tokens or private source code in these records.
+
+## Project and architecture
+
+- [Project proposal](proposal.md) and [Word proposal](Project%201433%20-%20Revised%20Proposal.docx).
+- [Architecture diagram](architecture-diagram.md) and [system architecture](system-architecture.md).
+- [Architecture decisions](architecture-decisions.md) and [decision template](decision-template.md).
+
+## Planning and evidence
+
+- [Project plan](project-plan.md) — milestones and status.
+- [Risk and issue register](risk-and-issue-register.md).
+- [Meeting records](meeting-records.md) and [meeting template](meeting-template.md).
+- [Change log](change-log.md).
+- [Test strategy](test-strategy.md) and [test execution record](test-execution-log.md).
+- [Deployment and operations](deployment.md).
+
+Use Git history and issues for detailed change and task tracking. These documents summarize decisions, risks and evidence rather than duplicating every commit.
