@@ -12,11 +12,35 @@ The project is a browser-based editor where authorized users can edit a shared s
 
 Develop and evaluate a collaborative editor using CRDT-based synchronization. Build authenticated workspaces; synchronize concurrent edits with Yjs over WebSockets; demonstrate convergence and reconnection; display presence; persist documents and snapshots; integrate limited code execution; and test correctness, access control and recovery.
 
-## Scope
+## Scope: MVP vs. later features
 
-The initial release targets authenticated workspaces and membership, file editing, collaborative synchronization, presence, server-side persistence, named snapshots, and execution of a small set of single-file non-interactive programs. Prioritize one shared file and reliable recovery first, then add multiple files, snapshots and execution.
+To keep the semester schedule manageable, the project is divided into a core **MVP** followed by incremental **post-MVP** enhancements.
 
-Excluded from the initial scope: a custom compiler or CRDT, full Git-style version control, AI generation, advanced debugging, voice/video, arbitrary builds or package installation, guaranteed offline editing across browser restarts, and enterprise-scale deployment.
+### Minimum viable product (MVP)
+
+The MVP proves the core academic and security goal: **two authorized users collaboratively editing one shared file with reliable recovery.**
+
+- User registration, sign-in, sign-out and session restoration via Supabase Auth (`FR-01`).
+- Creating a workspace, recording the creator as owner, and adding/inviting an existing registered user (`FR-02`).
+- Server-enforced authorization on both HTTP API routes and WebSocket connections (`FR-03`).
+- Editing **one shared source file** in Monaco Editor with syntax highlighting and line numbers (`FR-04`).
+- Real-time bidirectional synchronization with Yjs over WebSockets that converges after concurrent edits (`FR-05`).
+- Reconnection sync for a client that disconnects temporarily while its browser remains open (`FR-06`).
+- Server-side persistence of the Yjs document state in PostgreSQL with restart recovery and a documented data-loss window (`FR-07`).
+- Visible connection and save/error states so failures are not silently hidden (`FR-12`, baseline).
+
+### Later / incremental features (post-MVP)
+
+Add these only after the MVP single-file collaboration, authorization, and recovery path works end-to-end:
+
+- Live participant list, collaborator cursors and selections via Yjs Awareness (`FR-08`).
+- Multiple source files per workspace with isolated Yjs documents (`FR-09`).
+- Named point-in-time snapshots, preview and restore with concurrent-edit semantics (`FR-10`).
+- Limited single-file, non-interactive code execution via Judge0 (`FR-11`).
+
+### Explicitly out of scope
+
+Excluded from this project: a custom compiler or CRDT, full Git-style version control, AI generation, advanced debugging, voice/video, interactive terminals, arbitrary builds or package installation, folders/uploads/arbitrary file types, guaranteed offline editing across browser restarts, and enterprise-scale deployment.
 
 ## Functional requirements
 

@@ -87,8 +87,16 @@ The frontend requires HTTPS static hosting. The Node.js service requires hosting
 
 ## Open design decisions
 
-- Select and validate the Yjs provider, Monaco binding and server-side persistence mechanism.
-- Define how WebSocket sessions are authenticated, revalidated and revoked.
-- Specify snapshot restore semantics under concurrent editing.
-- Select supported languages, execution limits and hosting.
-- Define measurable latency targets and workload after establishing a baseline.
+Core baseline choices have been proposed in [architecture-decisions.md](architecture-decisions.md) and await formal team confirmation:
+
+- **Language & package manager:** TypeScript + npm workspaces ([ADR-001](ADR-001-language-and-package-manager.md)).
+- **Yjs provider & Monaco binding:** `y-websocket` (custom `ws` upgrade handler on Express HTTP server) + `y-monaco` ([ADR-002](ADR-002-yjs-provider-and-monaco-binding.md)).
+- **Persistence:** Compacted `Y.encodeStateAsUpdate` `bytea` state in PostgreSQL with 2 s debounce / 10 s max-wait + flush on disconnect/shutdown ([ADR-003](ADR-003-document-persistence-and-recovery.md)).
+- **Authentication & WS authorization:** Supabase Auth JWT verified server-side on HTTP and WebSocket upgrade, plus active-connection revocation ([ADR-004](ADR-004-authentication-and-ws-authorization.md)).
+
+Remaining open decisions to resolve in later steps:
+
+- Exact token transport on WebSocket upgrade (`Sec-WebSocket-Protocol` vs. query string) to avoid proxy URL logging (Step 11).
+- Snapshot restore semantics under concurrent editing (Step 14).
+- Supported Judge0 languages, execution limits, and provider/self-hosting setup (Step 16).
+- Final hosting providers and measurable latency targets after establishing a baseline (Steps 8, 17–18).

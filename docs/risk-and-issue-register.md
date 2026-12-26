@@ -10,3 +10,6 @@ Update status, owners and follow-up as the project progresses. Initial entries a
 | R-04 | Risk | Execution service availability, safety or cost affects delivery. | Configure limits, validate provider and keep execution separate from core editing. | Unassigned | Open |
 | R-05 | Risk | Hosting does not support the chosen WebSocket design. | Validate connection behavior and persistence early. | Unassigned | Open |
 | R-06 | Risk | Scope exceeds the semester schedule. | Prioritize single-file collaboration and recovery. | Unassigned | Open |
+| R-07 | Risk | `y-monaco` compatibility or React `StrictMode` double-mount causes duplicate bindings or listener leaks. | Verify installed versions in Step 6, implement clean dispose logic and test remounts. | Unassigned | Open |
+| R-08 | Risk | Team assumes Supabase RLS replaces backend authorization or leaks service-role keys into `apps/web`. | Keep service-role keys strictly in `apps/server`, use `.env.example`, and enforce membership checks on Express and WS. | Unassigned | Open |
+| R-09 | Risk | Unverified local dev prerequisites (Node.js LTS version, Supabase project access, Judge0 quota/availability). | Confirm prerequisites during team kickoff before starting Steps 2, 9 and 16. | Unassigned | Open |
