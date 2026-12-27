@@ -2,7 +2,7 @@
 
 Real-time collaborative code editor with distributed synchronization.
 
-**Current status:** Step 4 provides a navigable interface preview with a sample dashboard and read-only editor workspace. Authentication, real workspaces, Monaco Editor, Yjs collaboration, persistence, snapshots, and code execution are not yet implemented.
+**Current status:** The sample workspace has a single-user Monaco scratch editor bound to a local Yjs document; browser verification is pending. Edits stay in memory while the page is open and are lost on refresh or close. Authentication, real workspaces, network collaboration, persistence, snapshots, and code execution are not yet implemented.
 
 ## Repository guide
 

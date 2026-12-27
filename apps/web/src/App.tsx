@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import './App.css';
 
 type View = 'welcome' | 'dashboard' | 'workspace';
+const CodeEditor = lazy(() => import('./CodeEditor'));
 
 const sampleCode = `// Your shared workspace starts here.
-// The editor is coming in the next milestone.
+// This scratch file is kept in memory only.
 
 function welcome(team: string) {
   return \`Let's build something, \${team}.\`;
@@ -27,6 +28,8 @@ function Brand() {
 
 export function App() {
   const [view, setView] = useState<View>('welcome');
+  const [code, setCode] = useState(sampleCode);
+  const [language, setLanguage] = useState('typescript');
 
   return (
     <div className="app-shell">
@@ -231,8 +234,9 @@ export function App() {
             </div>
           </div>
           <div className="workspace-notice">
-            This is a visual preview. Editing, saving, collaboration and
-            execution are not available yet.
+            Your edits are temporary and will be lost when you refresh or close
+            this page. Saving, collaboration and execution are not available
+            yet.
           </div>
           <div className="ide">
             <aside className="file-sidebar" aria-label="Files">
@@ -244,34 +248,47 @@ export function App() {
                 <span>⌄</span> FIRST WORKSPACE
               </div>
               <div className="file-active">
-                <span className="file-type">TS</span> hello-team.ts{' '}
+                <span className="file-type">✎</span> Scratch file{' '}
                 <span className="file-dot">●</span>
               </div>
               <p className="sidebar-hint">File management is coming soon.</p>
             </aside>
-            <section className="editor-pane" aria-label="Editor preview">
+            <section className="editor-pane" aria-label="Code editor">
               <div className="editor-tabs">
                 <div className="active-tab">
-                  <span className="file-type">TS</span> hello-team.ts{' '}
-                  <span>×</span>
+                  <span className="file-type">✎</span> Scratch file
                 </div>
-                <span className="editor-status">READ-ONLY PREVIEW</span>
+                <label className="language-control">
+                  <span>Language</span>
+                  <select
+                    value={language}
+                    onChange={(event) => setLanguage(event.target.value)}
+                  >
+                    <option value="typescript">TypeScript</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="python">Python</option>
+                    <option value="java">Java</option>
+                    <option value="cpp">C++</option>
+                  </select>
+                </label>
               </div>
               <div className="editor-content">
                 <div className="editor-breadcrumb">
-                  first-workspace <span>›</span> <strong>hello-team.ts</strong>
+                  first-workspace <span>›</span> <strong>Scratch file</strong>
                 </div>
-                <pre>
-                  <code>
-                    {sampleCode.split('\n').map((line, index) => (
-                      <span className="code-line" key={index}>
-                        <span className="line-number">{index + 1}</span>
-                        <span>{line || ' '}</span>
-                      </span>
-                    ))}
-                  </code>
-                </pre>
-                <div className="editor-watermark">✳</div>
+                <Suspense
+                  fallback={
+                    <p className="editor-loading" role="status">
+                      Loading editor…
+                    </p>
+                  }
+                >
+                  <CodeEditor
+                    value={code}
+                    language={language}
+                    onChange={setCode}
+                  />
+                </Suspense>
               </div>
               <div className="output-panel">
                 <div className="output-header">
@@ -286,7 +303,7 @@ export function App() {
               </div>
               <div className="editor-footer">
                 <span>✳ &nbsp; CodeFlux preview</span>
-                <span>TypeScript &nbsp; · &nbsp; UTF-8</span>
+                <span>Temporary scratch file &nbsp; · &nbsp; UTF-8</span>
               </div>
             </section>
           </div>
