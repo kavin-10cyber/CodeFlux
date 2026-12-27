@@ -2,7 +2,7 @@
 
 Real-time collaborative code editor with distributed synchronization.
 
-**Current status:** Step 2 development environment scaffolded (`apps/web` starter page + `apps/server` health endpoint). Authentication, workspace access, Monaco Editor, Yjs collaboration, persistence, snapshots, and code execution are not yet implemented.
+**Current status:** Step 4 provides a navigable interface preview with a sample dashboard and read-only editor workspace. Authentication, real workspaces, Monaco Editor, Yjs collaboration, persistence, snapshots, and code execution are not yet implemented.
 
 ## Repository guide
 
@@ -14,6 +14,8 @@ Real-time collaborative code editor with distributed synchronization.
 - `.github/` — team collaboration templates.
 
 Start with the [documentation index](docs/README.md), [project proposal](docs/proposal.md), [architecture](docs/system-architecture.md), [architecture decisions](docs/architecture-decisions.md), and [project plan](docs/project-plan.md).
+
+For cloning, branch, pull request and review instructions, see the [team GitHub workflow](docs/team-workflow.md).
 
 ## Prerequisites
 

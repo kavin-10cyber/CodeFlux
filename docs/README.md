@@ -11,6 +11,7 @@ All project documentation is kept directly in this folder, with one file per sub
 ## Planning and evidence
 
 - [Project plan](project-plan.md) — milestones and status.
+- [Team GitHub workflow](team-workflow.md) — setup, branches, reviews and secret handling.
 - [Risk and issue register](risk-and-issue-register.md).
 - [Meeting records](meeting-records.md) and [meeting template](meeting-template.md).
 - [Change log](change-log.md).
