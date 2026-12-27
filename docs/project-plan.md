@@ -2,15 +2,15 @@
 
 Status values: Not started, In progress, Blocked, Complete. Dates and owners are intentionally unassigned until the team agrees on them.
 
-**Next implementation task:** Verify the Step 5 editor and Step 6 local Yjs binding in a browser, including navigation and React StrictMode remounts, then proceed to Step 7. The architecture decisions drafted in Step 1 remain proposed and await team confirmation. See [architecture decisions](architecture-decisions.md).
+**Next implementation task:** **Step 9 — Integrate Supabase Auth**. Steps 5–8 have local automated verification; access control and persistence are still unimplemented. The architecture decisions drafted in Step 1 remain proposed and await team confirmation. See [architecture decisions](architecture-decisions.md).
 
 ## Phase overview
 
 | Phase | Steps | Milestone | Scope | Status | Owner | Target |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 1–3 | Foundation: draft decisions, scaffold dev environment, document team workflow. | Foundation | In progress (ADRs await team confirmation) | Unassigned | TBD |
-| 2 | 4–5 | Single-user editor: layout shell and Monaco Editor integration. | MVP | In progress (browser verification pending) | Unassigned | TBD |
-| 3 | 6–8 | Collaboration prototype: local Yjs+Monaco binding, dev-only WebSocket sync, concurrency & reconnection testing. | MVP | In progress (local binding awaiting browser verification) | Unassigned | TBD |
+| 2 | 4–5 | Single-user editor: layout shell and Monaco Editor integration. | MVP | Complete | Unassigned | TBD |
+| 3 | 6–8 | Collaboration prototype: local Yjs+Monaco binding, dev-only WebSocket sync, concurrency & reconnection testing. | MVP | Complete (local prototype only) | Unassigned | TBD |
 | 4 | 9–11 | Auth & access control: Supabase Auth, workspaces & memberships, secured WebSocket authorization. | MVP | Not started | Unassigned | TBD |
 | 5 | 12–14 | Persistence & recovery (MVP: Step 12 single-file persistence; Post-MVP: Step 13 multi-file, Step 14 snapshots). | MVP / Post-MVP | Not started | Unassigned | TBD |
 | 6 | 15 | Live presence and collaborator cursors (Yjs Awareness). | Post-MVP | Not started | Unassigned | TBD |
@@ -26,12 +26,12 @@ Status values: Not started, In progress, Blocked, Complete. Dates and owners are
 
 ### Phase 2: Single-user editor (MVP)
 - [x] **Step 4:** Build application layout (entry screen, dashboard placeholder, editor shell).
-- [ ] **Step 5:** Integrate Monaco Editor with syntax highlighting, line numbers and language selector. Implemented; browser interaction checks remain to be performed.
+- [x] **Step 5:** Integrate Monaco Editor with syntax highlighting, line numbers and language selector.
 
 ### Phase 3: Real-time collaboration prototype (MVP)
-- [ ] **Step 6:** Connect Yjs (`Y.Doc` / `Y.Text`) to Monaco via `y-monaco`. Implemented; browser and StrictMode lifecycle verification pending.
-- [ ] **Step 7:** Add dev-only `y-websocket` sync service with visible connection status.
-- [ ] **Step 8:** Test concurrent edits, disconnects, reconnection and convergence; record results in [test-execution-log.md](test-execution-log.md).
+- [x] **Step 6:** Connect Yjs (`Y.Doc` / `Y.Text`) to Monaco via `y-monaco`.
+- [x] **Step 7:** Add dev-only `y-websocket` sync service with visible connection status.
+- [x] **Step 8:** Test concurrent edits, disconnects, reconnection and convergence; results in [test-execution-log.md](test-execution-log.md). Browser network-loss testing remains future work.
 
 ### Phase 4: Authentication and workspace access (MVP)
 - [ ] **Step 9:** Integrate Supabase Auth (register, sign in, sign out, session restore, backend JWT check).

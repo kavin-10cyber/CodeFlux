@@ -2,7 +2,7 @@
 
 Node.js, Express, and TypeScript backend for Project 1433 (CodeFlux).
 
-**Current status:** Initial health-check server only. Authentication, workspace membership, Yjs WebSocket synchronization, persistence, and Judge0 execution are not yet implemented.
+**Current status:** The health-check server includes a development-only, unauthenticated Yjs WebSocket prototype bound to localhost. Authentication, workspace membership, persistence and Judge0 execution are not yet implemented.
 
 ## Prerequisites
 
@@ -31,6 +31,10 @@ From the repository root:
 npm run dev:server
 ```
 
+This development command enables one in-memory room at `/collaboration/sample`, restricted to the Vite origin `http://localhost:5173`. The origin check is not authentication. Never expose it to other machines or use private code. Data remains in server memory after the last connection closes and is discarded on restart. The regular `start` command does not enable this prototype, and it is disabled when `NODE_ENV=production` even if the development flag is supplied. The server binds to `127.0.0.1`.
+
+Isolated browser tests can set `DEV_COLLAB_ORIGIN` to a different HTTP `localhost` or `127.0.0.1` origin. This changes the single accepted origin for that development process and is not authentication.
+
 Or build and run the compiled JavaScript:
 
 ```powershell
@@ -43,3 +47,4 @@ npm run start --workspace=apps/server
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/health` | Returns `{ status: "ok", service: "codeflux-server", timestamp }` |
+| WebSocket | `/collaboration/sample` | Development-only, unauthenticated, in-memory shared document |

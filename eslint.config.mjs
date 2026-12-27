@@ -35,4 +35,13 @@ export default tseslint.config(
       globals: globals.node,
     },
   },
+  {
+    files: ['tests/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    // Browser callbacks passed to Playwright execute in the page context.
+    files: ['tests/browser-collaboration.test.mjs'],
+    languageOptions: { globals: globals.browser },
+  },
 );

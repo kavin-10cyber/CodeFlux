@@ -2,7 +2,7 @@
 
 Real-time collaborative code editor with distributed synchronization.
 
-**Current status:** The sample workspace has a single-user Monaco scratch editor bound to a local Yjs document; browser verification is pending. Edits stay in memory while the page is open and are lost on refresh or close. Authentication, real workspaces, network collaboration, persistence, snapshots, and code execution are not yet implemented.
+**Current status:** The sample workspace has a Monaco editor and an unauthenticated, in-memory WebSocket collaboration prototype for local development. Two-client browser and protocol tests pass. There is no persistence or access control; do not use private code. Authentication, real workspaces, snapshots, and execution are not yet implemented.
 
 ## Repository guide
 
@@ -60,5 +60,13 @@ Or run them individually:
 | `npm run format:check` | Check Prettier formatting |
 | `npm run format` | Apply Prettier formatting |
 | `npm run build` | Build both `apps/server` and `apps/web` |
+| `npm run test:collaboration` | Test two Yjs clients against the local prototype server |
+| `npm run test:browser` | Test two Chromium browser contexts; requires installed Chrome/Edge or `CODEFLUX_BROWSER_PATH` |
+
+## Local collaboration prototype
+
+Run `npm run dev`, open `http://localhost:5173` in two browser windows on the same computer, and open the sample workspace in each. Both should show **Synced to local server**; type in either editor to check synchronization. The file begins empty. The server runs only on `127.0.0.1`; this prototype is not for teammates on other machines or deployment.
+
+There is no authentication, authorization, or persistence. All local users access one shared file, which remains in server memory after users disconnect and is lost when the server restarts. Changes made offline may be lost if the page is closed or refreshed. The WebSocket endpoint is enabled only by the development server command and is disabled by the normal production start command. The Vite proxy currently requires frontend port 5173 and server port 4000.
 
 See [apps/web/README.md](apps/web/README.md) and [apps/server/README.md](apps/server/README.md) for app-specific details.

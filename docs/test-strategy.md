@@ -1,6 +1,6 @@
 # Test strategy
 
-No tests have been executed yet. Record actual runs in the [test execution log](test-execution-log.md), including environment, result and evidence.
+Record actual runs in the [test execution log](test-execution-log.md), including environment, result and evidence. The local prototype has automated protocol and browser tests; authentication and persistence scenarios below remain future work.
 
 ## Functional and access tests
 
@@ -20,3 +20,5 @@ No tests have been executed yet. Record actual runs in the [test execution log](
 ## Evidence
 
 Capture test environment, participants, network conditions, steps, expected and actual results, update-delay measurements under a defined workload, recovery behavior and known limitations. Do not claim a latency target or data durability before measuring and verifying it.
+
+Run `npm run test:collaboration` for isolated protocol, concurrency, reconnection and access-path tests. Run `npm run test:browser` for two isolated Chromium browser contexts using the actual Monaco UI and Vite proxy. The browser test uses installed Chrome or Edge on Windows, Chromium/Chrome at common Linux paths, or a Chromium executable specified by `CODEFLUX_BROWSER_PATH`. Neither test uses the user's running server or source content. The protocol tests create concurrent edits by disconnecting replicas before editing and reconnecting them; browser tests do not simulate network loss. Neither test measures production-scale performance or proves persistence.

@@ -2,11 +2,13 @@
 
 React, Vite, and TypeScript frontend for Project 1433 (CodeFlux).
 
-**Current status:** The sample workspace contains a single-user Monaco scratch editor with language selection and a local Yjs binding. Edits remain in memory while navigating within the page, but are lost on refresh or close. Authentication, real workspaces, network collaboration, presence, persistence, snapshots, and code execution are not yet implemented.
+**Current status:** The sample workspace has a Monaco editor connected to a development-only local WebSocket room. Two-browser editing and navigation have been tested locally. There is no authentication or persistence. Presence UI, real workspaces, snapshots and execution are not yet implemented.
 
 ## Editor implementation
 
-`src/CodeEditor.tsx` creates a local Yjs document, its shared text, a Monaco model and a `y-monaco` binding when the workspace opens. The binding is disposed before the editor, model and document on unmount. React retains the scratch text while navigating within the page and seeds a fresh Yjs document when returning. No network provider is connected. A Vite alias resolves the legacy Monaco import used by `y-monaco` against Monaco 0.58's package exports. Browser-level compatibility and StrictMode remount behavior still need verification. Language selection controls syntax highlighting; it does not enable code execution. Vite bundles Monaco and its editor and TypeScript workers locally. Monaco is loaded when the workspace is opened.
+`src/useCollaboration.ts` loads and creates a page-session Yjs document and development-only WebSocket provider when the workspace is first opened, including cleanup. `src/CodeEditor.tsx` binds the document's shared text to a Monaco model and destroys the binding and model when the workspace closes. No client seeds sample text, avoiding duplicate initialization across clients. The file starts empty. The provider remains connected during subsequent navigation; no content is durable. A Vite alias resolves the legacy Monaco import used by `y-monaco` against Monaco 0.58's package exports. Two-browser editing and StrictMode navigation have been tested locally; network interruptions are tested at protocol level. Language selection affects only the local editor's highlighting. Monaco and its workers are bundled locally.
+
+The editor imports only the supported language definitions (C, C++, Java, JavaScript, Python and TypeScript). It loads when the user shows intent to open the sample workspace or opens it, so the welcome page does not download it. C support is syntax highlighting only; code execution is not yet available. The interface uses system fonts to avoid blocking on an external font request.
 
 ## Prerequisites
 
@@ -33,4 +35,4 @@ From the repository root:
 npm run dev:web
 ```
 
-The dev server starts at `http://localhost:5173`.
+The dev server starts at `http://localhost:5173` and requires that port. Start the backend with `npm run dev:server` as well, or run `npm run dev` from the root. The proxy targets backend port 4000. See the root README for the two-window test and safety limits.

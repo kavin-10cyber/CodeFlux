@@ -1,17 +1,10 @@
 import { lazy, Suspense, useState } from 'react';
+import { useCollaboration } from './useCollaboration';
 import './App.css';
 
 type View = 'welcome' | 'dashboard' | 'workspace';
-const CodeEditor = lazy(() => import('./CodeEditor'));
-
-const sampleCode = `// Your shared workspace starts here.
-// This scratch file is kept in memory only.
-
-function welcome(team: string) {
-  return \`Let's build something, \${team}.\`;
-}
-
-console.log(welcome('together'));`;
+const loadEditor = () => import('./CodeEditor');
+const CodeEditor = lazy(loadEditor);
 
 function Brand() {
   return (
@@ -28,8 +21,11 @@ function Brand() {
 
 export function App() {
   const [view, setView] = useState<View>('welcome');
-  const [code, setCode] = useState(sampleCode);
+  const [workspaceOpened, setWorkspaceOpened] = useState(false);
+  const { document, status } = useCollaboration(workspaceOpened);
   const [language, setLanguage] = useState('typescript');
+  const [showFiles, setShowFiles] = useState(true);
+  const [showOutput, setShowOutput] = useState(true);
 
   return (
     <div className="app-shell">
@@ -170,9 +166,9 @@ export function App() {
           </div>
           <div className="section-heading">
             <div>
-              <p className="overline">PICK UP WHERE YOU LEFT OFF</p>
+              <p className="overline">A PLACE TO GET STARTED</p>
               <h2>
-                Your workspaces <span>01</span>
+                Explore a workspace <span>01</span>
               </h2>
             </div>
             <button className="button button-disabled" disabled>
@@ -187,14 +183,24 @@ export function App() {
               <span className="sample-label">SAMPLE</span>
             </div>
             <h3>First workspace</h3>
-            <p>A little preview of your future workspace.</p>
+            <p>Explore the editor and try out a temporary scratch file.</p>
             <div className="workspace-card-bottom">
               <span>
-                <span className="tiny-dot" /> Preview only
+                <span className="tiny-dot" /> Development preview
               </span>
               <button
-                onClick={() => setView('workspace')}
+                onClick={() => {
+                  void loadEditor().catch(() => {});
+                  setWorkspaceOpened(true);
+                  setView('workspace');
+                }}
                 aria-label="Open sample workspace"
+                onPointerEnter={() => {
+                  void loadEditor().catch(() => {});
+                }}
+                onFocus={() => {
+                  void loadEditor().catch(() => {});
+                }}
               >
                 Open workspace <span aria-hidden="true">↗</span>
               </button>
@@ -233,13 +239,53 @@ export function App() {
               </button>
             </div>
           </div>
-          <div className="workspace-notice">
-            Your edits are temporary and will be lost when you refresh or close
-            this page. Saving, collaboration and execution are not available
-            yet.
+          <div className="workspace-notice" role="note">
+            <span className="notice-symbol" aria-hidden="true">
+              !
+            </span>
+            <span>
+              {import.meta.env.DEV ? (
+                <>
+                  <strong>Local prototype: no authentication or saving.</strong>{' '}
+                  All local users share this file. Changes remain in server
+                  memory until it restarts. Offline edits may be lost when you
+                  refresh or close the page.
+                </>
+              ) : (
+                <>
+                  <strong>Temporary local editor.</strong> Collaboration and
+                  saving are unavailable. Edits are lost when you refresh or
+                  close the page.
+                </>
+              )}
+            </span>
           </div>
-          <div className="ide">
-            <aside className="file-sidebar" aria-label="Files">
+          {import.meta.env.DEV && status === 'disconnected' && (
+            <div className="connection-help" role="status">
+              Can’t reach collaboration. Copy any unsaved code, restart{' '}
+              <code>npm run dev</code>, and open{' '}
+              <code>http://localhost:5173</code> in both tabs.
+            </div>
+          )}
+          <div className="workspace-toolbar">
+            <button
+              className="toolbar-button"
+              onClick={() => setShowFiles(!showFiles)}
+              aria-expanded={showFiles}
+              aria-controls="file-explorer"
+            >
+              <span aria-hidden="true">☷</span>{' '}
+              {showFiles ? 'Hide files' : 'Show files'}
+            </button>
+            <span className="toolbar-hint">Your personal scratch space</span>
+          </div>
+          <div className={`ide${showFiles ? '' : ' ide-files-hidden'}`}>
+            <aside
+              id="file-explorer"
+              className="file-sidebar"
+              aria-label="Files"
+              hidden={!showFiles}
+            >
               <div className="panel-title">
                 <span>EXPLORER</span>
                 <span aria-hidden="true">···</span>
@@ -268,6 +314,7 @@ export function App() {
                     <option value="javascript">JavaScript</option>
                     <option value="python">Python</option>
                     <option value="java">Java</option>
+                    <option value="c">C</option>
                     <option value="cpp">C++</option>
                   </select>
                 </label>
@@ -283,27 +330,58 @@ export function App() {
                     </p>
                   }
                 >
-                  <CodeEditor
-                    value={code}
-                    language={language}
-                    onChange={setCode}
-                  />
+                  {document ? (
+                    <CodeEditor
+                      document={document}
+                      language={language}
+                      canSeed={status === 'connected' || status === 'local'}
+                    />
+                  ) : (
+                    <p className="editor-loading" role="status">
+                      {status === 'error'
+                        ? 'Unable to start the editor. Please reload the page.'
+                        : 'Preparing workspace…'}
+                    </p>
+                  )}
                 </Suspense>
               </div>
               <div className="output-panel">
                 <div className="output-header">
-                  <span>OUTPUT</span>
-                  <span>TERMINAL</span>
+                  <button
+                    className="output-toggle"
+                    onClick={() => setShowOutput(!showOutput)}
+                    aria-expanded={showOutput}
+                    aria-controls="output-content"
+                  >
+                    Output{' '}
+                    <span aria-hidden="true">{showOutput ? '−' : '+'}</span>
+                  </button>
                   <span className="coming-soon">COMING SOON</span>
                 </div>
-                <p>
+                <p id="output-content" hidden={!showOutput}>
                   <span>›_</span> Run output will appear here once code
                   execution is available.
                 </p>
               </div>
               <div className="editor-footer">
                 <span>✳ &nbsp; CodeFlux preview</span>
-                <span>Temporary scratch file &nbsp; · &nbsp; UTF-8</span>
+                <span
+                  className={`connection-status connection-${status}`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  {status === 'connected'
+                    ? 'Synced to local server'
+                    : status === 'syncing'
+                      ? 'Connected, syncing…'
+                      : status === 'connecting'
+                        ? 'Connecting…'
+                        : status === 'error'
+                          ? 'Unable to start workspace'
+                          : status === 'local'
+                            ? 'Local only'
+                            : 'Disconnected · edits remain on this page'}
+                </span>
               </div>
             </section>
           </div>

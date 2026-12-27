@@ -2,6 +2,8 @@
 
 **Status:** Proposed design; implementation and specific deployment choices are pending.
 
+The current Step 7 prototype implements one unauthenticated, in-memory room on localhost in development only. It does not yet implement the access control, persistence, real workspace mapping or other production-oriented behavior described below. See the [project README](../README.md#local-collaboration-prototype) for its limits and test instructions.
+
 ## Overview
 
 The system uses browser clients, an application API, a Yjs WebSocket synchronization service, a database and an external execution service. For the prototype, the Express API and synchronization service may run in one Node.js process while retaining separate responsibilities.
