@@ -8,14 +8,14 @@ import {
   verifyBackendSession,
 } from './auth';
 
-export function useAuth() {
+export function useAuth(enabled = true) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(isAuthConfigured);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isAuthConfigured) return;
+    if (!enabled || !isAuthConfigured) return;
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
 
@@ -41,7 +41,7 @@ export function useAuth() {
       cancelled = true;
       unsubscribe?.();
     };
-  }, []);
+  }, [enabled]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     setError(null);

@@ -31,7 +31,8 @@
     "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,jsx,css,json,html}\" \"tests/**/*.mjs\" \"*.{json,mjs}\"",
     "test:persistence": "npm run build --workspace=apps/server && node --test tests/persistence.test.mjs",
     "test:snapshots": "npm run build --workspace=apps/server && node --test tests/snapshots.test.mjs",
-    "test:execution": "npm run build --workspace=apps/server && node --test tests/execution.test.mjs"
+    "test:execution": "npm run build --workspace=apps/server && node --test tests/execution.test.mjs",
+    "test:system": "npm run build --workspace=apps/server && node --test --test-concurrency=1 tests/auth.test.mjs tests/workspaces.test.mjs tests/collaboration.test.mjs tests/persistence.test.mjs tests/snapshots.test.mjs tests/execution.test.mjs tests/browser-collaboration.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

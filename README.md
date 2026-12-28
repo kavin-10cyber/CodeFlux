@@ -65,6 +65,7 @@ Or run them individually:
 | `npm run test:persistence` | Test save failure, retry, disconnect flush and restart recovery with mock storage |
 | `npm run test:snapshots` | Test snapshot access, restore conflicts, safety copies and failure behavior with mock storage |
 | `npm run test:execution` | Test execution permissions, limits and Judge0 integration with mocked services |
+| `npm run test:system` | Build the server and run all automated system tests sequentially |
 | `npm run test:collaboration` | Test workspace authorization, room isolation and Yjs synchronization with mocked Supabase |
 | `npm run test:auth` | Test server-side authentication against a mock Supabase endpoint |
 | `npm run test:workspaces` | Test workspace API behavior against mocked identity and database services |

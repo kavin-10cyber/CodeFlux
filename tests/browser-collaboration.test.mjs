@@ -475,7 +475,7 @@ test(
         await page.goto(origin, { waitUntil: 'domcontentloaded' });
         if (index === 0) {
           await page
-            .getByRole('button', { name: /Explore workspace/ })
+            .getByRole('button', { name: /Start a workspace/ })
             .waitFor();
           await page.waitForTimeout(1500);
           const resources = await page.evaluate(() =>
@@ -485,6 +485,9 @@ test(
             resourceCount: resources.length,
             editorRequested: resources.some((name) =>
               name.includes('CodeEditor.tsx'),
+            ),
+            authLibraryRequested: resources.some((name) =>
+              name.includes('@supabase_supabase-js'),
             ),
             collaborationSockets: sockets.filter((url) =>
               url.includes('/collaboration/'),
@@ -497,12 +500,17 @@ test(
             'welcome page must not load Monaco',
           );
           assert.equal(
+            initialLoad.authLibraryRequested,
+            false,
+            'welcome page must defer the authentication library',
+          );
+          assert.equal(
             initialLoad.collaborationSockets,
             0,
             'welcome page must not connect to a workspace',
           );
         }
-        await page.getByRole('button', { name: /Explore workspace/ }).click();
+        await page.getByRole('button', { name: /Start a workspace/ }).click();
         await page.getByText('Sign in to open your workspaces.').waitFor();
         await page
           .locator('.auth-card')
@@ -756,6 +764,7 @@ test(
         .waitFor();
       await pages[1].getByLabel('Language').selectOption('javascript');
       await pages[0]
+        .locator('.breadcrumbs')
         .getByRole('button', { name: 'Workspaces', exact: true })
         .click();
       await pages[0].getByRole('button', { name: /Open editor/ }).click();
@@ -1076,7 +1085,7 @@ test(
       );
       // Reload restores the authenticated session without sending the password again.
       await pages[1].reload({ waitUntil: 'domcontentloaded' });
-      await pages[1].getByRole('button', { name: /Explore workspace/ }).click();
+      await pages[1].getByRole('button', { name: /Start a workspace/ }).click();
       await pages[1].getByRole('button', { name: /Open editor/ }).waitFor();
       assert.equal(
         counters.signIn,
@@ -1112,7 +1121,7 @@ test(
       await activePage.clock.install({ time: new Date() });
       await activePage.goto(origin, { waitUntil: 'domcontentloaded' });
       await activePage
-        .getByRole('button', { name: /Explore workspace/ })
+        .getByRole('button', { name: /Start a workspace/ })
         .click();
       await activePage
         .locator('.auth-card')
@@ -1189,7 +1198,10 @@ test(
             : socket.waitForEvent('close', { timeout: 10000 }),
         ),
       );
-      await pages[0].getByRole('button', { name: 'Dashboard' }).click();
+      await pages[0]
+        .locator('.topbar')
+        .getByRole('button', { name: 'Workspaces' })
+        .click();
       await pages[0].locator('.auth-card').getByLabel('Email').waitFor();
       assert.equal(await pages[0].locator('.workspace-card').count(), 0);
       await pages[0].getByRole('tab', { name: 'Create account' }).click();

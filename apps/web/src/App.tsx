@@ -6,11 +6,6 @@ import {
   useState,
   type FormEvent,
 } from 'react';
-import { AuthPanel } from './AuthPanel';
-import { WorkspaceDashboard } from './WorkspaceDashboard';
-import { SnapshotPanel } from './SnapshotPanel';
-import { PresenceBar } from './PresenceBar';
-import { ExecutionPanel } from './ExecutionPanel';
 import { useAuth } from './useAuth';
 import { useCollaboration } from './useCollaboration';
 import type { Workspace } from './workspaces';
@@ -27,16 +22,35 @@ import './App.css';
 type View = 'welcome' | 'dashboard' | 'workspace' | 'auth';
 const loadEditor = () => import('./CodeEditor');
 const CodeEditor = lazy(loadEditor);
+const AuthPanel = lazy(() =>
+  import('./AuthPanel').then(({ AuthPanel }) => ({ default: AuthPanel })),
+);
+const WorkspaceDashboard = lazy(() =>
+  import('./WorkspaceDashboard').then(({ WorkspaceDashboard }) => ({
+    default: WorkspaceDashboard,
+  })),
+);
+const SnapshotPanel = lazy(() =>
+  import('./SnapshotPanel').then(({ SnapshotPanel }) => ({
+    default: SnapshotPanel,
+  })),
+);
+const PresenceBar = lazy(() =>
+  import('./PresenceBar').then(({ PresenceBar }) => ({ default: PresenceBar })),
+);
+const ExecutionPanel = lazy(() =>
+  import('./ExecutionPanel').then(({ ExecutionPanel }) => ({
+    default: ExecutionPanel,
+  })),
+);
 
 function Brand() {
   return (
     <span className="brand">
       <span className="brand-mark" aria-hidden="true">
-        ✳
+        &lt;/&gt;
       </span>
-      <span>
-        codeflux<span className="brand-dot">.</span>
-      </span>
+      <span>CodeFlux</span>
     </span>
   );
 }
@@ -44,7 +58,10 @@ function Brand() {
 export function App() {
   const [view, setView] = useState<View>('welcome');
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
-  const auth = useAuth();
+  const [warmAuth, setWarmAuth] = useState(false);
+  const authRequested = useRef(false);
+  if (view !== 'welcome') authRequested.current = true;
+  const auth = useAuth(authRequested.current || warmAuth);
   const authenticated = Boolean(auth.user);
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
   const [fileId, setFileId] = useState<string | null>(null);
@@ -78,6 +95,11 @@ export function App() {
     (!authenticated || auth.loading)
       ? 'auth'
       : view;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWarmAuth(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!auth.loading && !authenticated) setWorkspace(null);
@@ -200,7 +222,7 @@ export function App() {
         import('yjs'),
         import('y-websocket'),
       ]).catch(() => {});
-    }, 150);
+    }, 1500);
     return () => window.clearTimeout(timer);
   }, [visibleView]);
 
@@ -229,15 +251,12 @@ export function App() {
           <Brand />
         </button>
         <div className="topbar-right">
-          <span className="preview-pill">
-            <span /> PREVIEW MODE
-          </span>
           <button
             className="top-link"
             disabled={restoring}
             onClick={() => setView('dashboard')}
           >
-            Dashboard <span aria-hidden="true">↗</span>
+            Workspaces <span aria-hidden="true">↗</span>
           </button>
           <button
             className="top-link"
@@ -249,465 +268,509 @@ export function App() {
         </div>
       </header>
 
-      {visibleView === 'auth' && (
-        <AuthPanel
-          user={auth.user}
-          loading={auth.loading}
-          error={auth.error}
-          notice={auth.notice}
-          isConfigured={auth.isConfigured}
-          requiresSignIn={view === 'dashboard' || view === 'workspace'}
-          onError={auth.setError}
-          onSignIn={auth.signIn}
-          onSignUp={auth.signUp}
-          onSignOut={async () => {
-            if (restoring) {
-              window.alert(
-                'Please wait until the restore finishes before signing out.',
-              );
-              return;
-            }
-            if (
-              workspace &&
-              document &&
-              (status !== 'connected' || saveStatus !== 'saved') &&
-              !window.confirm(
-                'Your code is not saved. Sign out and leave the workspace?',
+      <Suspense
+        fallback={
+          <main className="screen-loading" role="status">
+            Loading…
+          </main>
+        }
+      >
+        {visibleView === 'auth' && (
+          <AuthPanel
+            user={auth.user}
+            loading={auth.loading}
+            error={auth.error}
+            notice={auth.notice}
+            isConfigured={auth.isConfigured}
+            requiresSignIn={view === 'dashboard' || view === 'workspace'}
+            onError={auth.setError}
+            onSignIn={auth.signIn}
+            onSignUp={auth.signUp}
+            onSignOut={async () => {
+              if (restoring) {
+                window.alert(
+                  'Please wait until the restore finishes before signing out.',
+                );
+                return;
+              }
+              if (
+                workspace &&
+                document &&
+                (status !== 'connected' || saveStatus !== 'saved') &&
+                !window.confirm(
+                  'Your code is not saved. Sign out and leave the workspace?',
+                )
               )
-            )
-              return;
-            await auth.signOut();
-          }}
-          onVerifyWithServer={auth.verifyWithServer}
-          onBack={() => setView('welcome')}
-        />
-      )}
+                return;
+              await auth.signOut();
+            }}
+            onVerifyWithServer={auth.verifyWithServer}
+            onBack={() => setView('welcome')}
+          />
+        )}
 
-      {visibleView === 'welcome' && (
-        <main className="welcome-page">
-          <div className="welcome-copy">
-            <div className="section-kicker">
-              <span className="kicker-line" /> A BETTER WAY TO BUILD TOGETHER
-            </div>
-            <h1>
-              Good ideas are
-              <br />
-              <em>better together.</em>
-            </h1>
-            <p className="hero-description">
-              One shared space for your team to think, write, and create.
-              CodeFlux brings your ideas and your people together.
-            </p>
-            <div className="hero-actions">
+        {visibleView === 'welcome' && (
+          <main className="welcome-page">
+            <section className="welcome-hero">
+              <div className="welcome-copy">
+                <p className="welcome-badge">BUILT FOR BUILDING TOGETHER</p>
+                <h1>
+                  Code together.
+                  <br />
+                  Build something
+                  <br />
+                  <em>great.</em>
+                </h1>
+                <p className="hero-description">
+                  A shared space for ideas, code, and the people behind them.
+                  Create a workspace and make progress together in real time.
+                </p>
+                <div className="hero-actions">
+                  <button
+                    className="button button-primary"
+                    onClick={() => setView('dashboard')}
+                  >
+                    Start a workspace <span aria-hidden="true">&rarr;</span>
+                  </button>
+                  <a className="button button-secondary" href="#features">
+                    Explore CodeFlux
+                  </a>
+                </div>
+                <p className="hero-bottom">
+                  &#9679; &nbsp;Real-time collaboration{' '}
+                  <span>&#9679; &nbsp;Shared workspaces</span>
+                </p>
+              </div>
+              <div className="hero-art" aria-hidden="true">
+                <div className="floating-card">
+                  <div className="floating-top">
+                    <span>&#9679; &nbsp;&#9679; &nbsp;&#9679;</span>
+                    <span>team-workspace / app.tsx</span>
+                    <span />
+                  </div>
+                  <div className="floating-code">
+                    <p>
+                      <b>01</b> const build = (team) =&gt; {'{'}
+                    </p>
+                    <p>
+                      <b>02</b> &nbsp; shareIdeas();
+                    </p>
+                    <p>
+                      <b>03</b> &nbsp; writeCodeTogether();
+                    </p>
+                    <p>
+                      <b>04</b> &nbsp; return somethingGreat;
+                    </p>
+                    <p>
+                      <b>05</b> {'}'};
+                    </p>
+                  </div>
+                  <span className="hero-presence">
+                    &#9679; &nbsp;Your team is here
+                  </span>
+                </div>
+                <div className="art-label">
+                  <strong>&#9679; &nbsp;Live collaboration</strong>
+                  <small>Your team, in sync</small>
+                </div>
+              </div>
+            </section>
+            <section className="welcome-features" id="features">
+              <h2>Everything your team needs to stay in flow</h2>
+              <p>
+                From the first idea to the final line, keep work moving
+                together.
+              </p>
+              <div className="feature-grid">
+                <article>
+                  <span>01</span>
+                  <h3>Code in sync</h3>
+                  <p>
+                    See your teammates in the editor and work on the same files
+                    together.
+                  </p>
+                </article>
+                <article>
+                  <span>02</span>
+                  <h3>A home for every project</h3>
+                  <p>Organize files and add members to dedicated workspaces.</p>
+                </article>
+                <article>
+                  <span>03</span>
+                  <h3>Keep your progress</h3>
+                  <p>
+                    Save your work and return to snapshots when you need them.
+                  </p>
+                </article>
+              </div>
+            </section>
+            <section className="welcome-cta">
+              <h2>Good work happens together.</h2>
+              <p>Bring your team and your code into one shared space.</p>
               <button
                 className="button button-primary"
                 onClick={() => setView('dashboard')}
               >
-                Explore workspace <span aria-hidden="true">↗</span>
+                Get started <span aria-hidden="true">&rarr;</span>
               </button>
-              <span className="action-note">
-                A first look at what’s coming.
-              </span>
-            </div>
-            <div className="hero-bottom">
-              <span className="mini-avatars" aria-hidden="true">
-                <i>A</i>
-                <i>K</i>
-                <i>S</i>
-              </span>
-              <span>Made for teams who make things.</span>
-            </div>
-          </div>
-          <div className="hero-art" aria-hidden="true">
-            <div className="art-orbit orbit-one" />
-            <div className="art-orbit orbit-two" />
-            <div className="art-star star-one">✳</div>
-            <div className="art-star star-two">✦</div>
-            <div className="floating-card">
-              <div className="floating-top">
-                <span className="window-dots">● ● ●</span>
-                <span>our-next-idea.ts</span>
-                <span>↗</span>
-              </div>
-              <div className="floating-code">
-                <p>
-                  <b>01</b> <span className="purple">const</span> idea = {'{'}
-                </p>
-                <p>
-                  <b>02</b> &nbsp; people:{' '}
-                  <span className="green">'together'</span>,
-                </p>
-                <p>
-                  <b>03</b> &nbsp; possibilities:{' '}
-                  <span className="green">'endless'</span>
-                </p>
-                <p>
-                  <b>04</b> {'}'};
-                </p>
-                <p>
-                  <b>05</b>
-                </p>
-                <p>
-                  <b>06</b> <span className="purple">let's</span> create
-                  <span className="code-cursor">│</span>
-                </p>
-              </div>
-            </div>
-            <div className="art-label">
-              <span className="label-icon">✦</span>
-              <span>
-                <strong>Better, together</strong>
-                <small>A little collaboration goes a long way.</small>
-              </span>
-            </div>
-          </div>
-          <div className="welcome-footer">
-            <span>YOUR IDEAS, IN GOOD COMPANY.</span>
-            <span>01 / 03 &nbsp; ━━━</span>
-          </div>
-        </main>
-      )}
+            </section>
+            <footer className="welcome-footer">
+              <strong>CodeFlux</strong>
+              <span>Made for teams who build together.</span>
+            </footer>
+          </main>
+        )}
 
-      {visibleView === 'dashboard' && (
-        <WorkspaceDashboard
-          key={auth.user?.id}
-          onHome={() => setView('welcome')}
-          onOpen={(next) => {
-            if (workspace && workspace.id !== next.id && !canLeaveFile())
-              return;
-            void loadEditor().catch(() => {});
-            setWorkspace(next);
-            setView('workspace');
-          }}
-        />
-      )}
+        {visibleView === 'dashboard' && (
+          <WorkspaceDashboard
+            key={auth.user?.id}
+            onHome={() => setView('welcome')}
+            onOpen={(next) => {
+              if (workspace && workspace.id !== next.id && !canLeaveFile())
+                return;
+              void loadEditor().catch(() => {});
+              setWorkspace(next);
+              setView('workspace');
+            }}
+          />
+        )}
 
-      {visibleView === 'workspace' && (
-        <main className="workspace-page">
-          <div className="workspace-header">
-            <div>
-              <div className="breadcrumbs">
+        {visibleView === 'workspace' && (
+          <main className="workspace-page">
+            <div className="workspace-header">
+              <div>
+                <div className="breadcrumbs">
+                  <button
+                    disabled={restoring}
+                    onClick={() => setView('dashboard')}
+                  >
+                    Workspaces
+                  </button>
+                  <span>/</span>
+                  <span>{workspace?.name}</span>
+                </div>
+                <h1>
+                  {workspace?.name}{' '}
+                  <span className="sample-label">{workspace?.role}</span>
+                </h1>
+              </div>
+              <div className="workspace-actions">
+                <span className="preview-text">
+                  <span className="tiny-dot" /> Shared workspace
+                </span>
                 <button
+                  className="button toolbar-button"
                   disabled={restoring}
                   onClick={() => setView('dashboard')}
                 >
-                  Workspaces
+                  Manage members
                 </button>
-                <span>/</span>
-                <span>{workspace?.name}</span>
               </div>
-              <h1>
-                {workspace?.name}{' '}
-                <span className="sample-label">{workspace?.role}</span>
-              </h1>
             </div>
-            <div className="workspace-actions">
-              <span className="preview-text">
-                <span className="tiny-dot" /> Shared workspace
+            <div className="workspace-notice" role="note">
+              <span className="notice-symbol" aria-hidden="true">
+                !
               </span>
-              <button
-                className="button toolbar-button"
-                disabled={restoring}
-                onClick={() => setView('dashboard')}
-              >
-                Manage members
-              </button>
+              <span>
+                <strong>Automatic saving:</strong> Wait for the Saved indicator
+                before leaving. If saving fails, copy your code and keep this
+                page open.
+              </span>
             </div>
-          </div>
-          <div className="workspace-notice" role="note">
-            <span className="notice-symbol" aria-hidden="true">
-              !
-            </span>
-            <span>
-              <strong>Automatic saving:</strong> Wait for the Saved indicator
-              before leaving. If saving fails, copy your code and keep this page
-              open.
-            </span>
-          </div>
-          {status === 'disconnected' && (
-            <div className="connection-help" role="status">
-              {message ||
-                'Cannot reach collaboration. Check your connection and workspace access.'}{' '}
-              Copy unsaved code and keep this page open while we retry.
-            </div>
-          )}
-          <div className="workspace-toolbar">
-            <div className="workspace-toolbar-actions">
-              <button
-                className="toolbar-button"
-                onClick={() => setShowFiles(!showFiles)}
-                aria-expanded={showFiles}
-                aria-controls="file-explorer"
-              >
-                <span aria-hidden="true">☷</span>{' '}
-                {showFiles ? 'Hide files' : 'Show files'}
-              </button>
-              <button
-                className="toolbar-button"
-                type="button"
-                disabled={!activeFile || restoring}
-                aria-expanded={showSnapshots}
-                aria-controls="snapshot-panel"
-                onClick={() => setShowSnapshots(!showSnapshots)}
-              >
-                {showSnapshots ? 'Hide snapshots' : 'Snapshots'}
-              </button>
-            </div>
-            <span className="toolbar-hint">
-              Each file keeps its own code. Language changes highlighting.
-            </span>
-          </div>
-          {showSnapshots && workspace && activeFile && (
-            <div id="snapshot-panel">
-              <SnapshotPanel
-                key={`${workspace.id}:${activeFile.id}`}
-                workspaceId={workspace.id}
-                fileId={activeFile.id}
-                fileName={activeFile.name}
-                document={document}
-                canModify={
-                  status === 'connected' && saveStatus === 'saved' && !restoring
-                }
-                onRestoring={setRestoring}
-                onClose={() => setShowSnapshots(false)}
-              />
-            </div>
-          )}
-          <div className={`ide${showFiles ? '' : ' ide-files-hidden'}`}>
-            <aside
-              id="file-explorer"
-              className="file-sidebar"
-              aria-label="Files"
-              hidden={!showFiles}
-            >
-              <div className="panel-title">
-                <span>EXPLORER</span>
-                <span aria-hidden="true">···</span>
+            {status === 'disconnected' && (
+              <div className="connection-help" role="status">
+                {message ||
+                  'Cannot reach collaboration. Check your connection and workspace access.'}{' '}
+                Copy unsaved code and keep this page open while we retry.
               </div>
-              <div className="project-label">
-                <span>⌄</span> {workspace?.name}
-              </div>
-              <div className="file-actions">
+            )}
+            <div className="workspace-toolbar">
+              <div className="workspace-toolbar-actions">
                 <button
-                  type="button"
-                  disabled={restoring}
-                  onClick={() => {
-                    setFileForm('create');
-                    setFileName('');
-                    setFilesError('');
-                  }}
+                  className="toolbar-button"
+                  onClick={() => setShowFiles(!showFiles)}
+                  aria-expanded={showFiles}
+                  aria-controls="file-explorer"
                 >
-                  + New file
+                  <span aria-hidden="true">☷</span>{' '}
+                  {showFiles ? 'Hide files' : 'Show files'}
                 </button>
                 <button
+                  className="toolbar-button"
                   type="button"
                   disabled={!activeFile || restoring}
-                  onClick={() => {
-                    setFileForm('rename');
-                    setFileName(activeFile?.name ?? '');
-                    setFilesError('');
-                  }}
+                  aria-expanded={showSnapshots}
+                  aria-controls="snapshot-panel"
+                  onClick={() => setShowSnapshots(!showSnapshots)}
                 >
-                  Rename
+                  {showSnapshots ? 'Hide snapshots' : 'Snapshots'}
                 </button>
               </div>
-              {fileForm && (
-                <form
-                  className="file-form"
-                  onSubmit={(event) => void handleFileForm(event)}
-                >
-                  <label htmlFor="file-name">
-                    {fileForm === 'create' ? 'New file name' : 'Rename file'}
-                  </label>
-                  <input
-                    id="file-name"
-                    value={fileName}
-                    onChange={(event) => setFileName(event.target.value)}
-                    placeholder="e.g. main.c"
-                    maxLength={100}
-                    required
-                    autoFocus
-                    disabled={restoring}
+              <span className="toolbar-hint">
+                Each file keeps its own code. Language changes highlighting.
+              </span>
+            </div>
+            {showSnapshots && workspace && activeFile && (
+              <div id="snapshot-panel">
+                <Suspense fallback={<p role="status">Loading snapshots…</p>}>
+                  <SnapshotPanel
+                    key={`${workspace.id}:${activeFile.id}`}
+                    workspaceId={workspace.id}
+                    fileId={activeFile.id}
+                    fileName={activeFile.name}
+                    document={document}
+                    canModify={
+                      status === 'connected' &&
+                      saveStatus === 'saved' &&
+                      !restoring
+                    }
+                    onRestoring={setRestoring}
+                    onClose={() => setShowSnapshots(false)}
                   />
-                  <div>
-                    <button type="submit" disabled={fileBusy || restoring}>
-                      {fileBusy
-                        ? 'Saving...'
-                        : fileForm === 'create'
-                          ? 'Create'
-                          : 'Rename'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={fileBusy || restoring}
-                      onClick={() => setFileForm(null)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-              {filesError && (
-                <p className="file-error" role="alert">
-                  {filesError}
-                </p>
-              )}
-              {filesLoading && (
-                <p className="sidebar-hint" role="status">
-                  Loading files...
-                </p>
-              )}
-              <nav className="file-list" aria-label="Workspace files">
-                {files.map((file) => (
-                  <button
-                    key={file.id}
-                    type="button"
-                    disabled={restoring}
-                    className={
-                      file.id === activeFile?.id
-                        ? 'file-entry file-entry-active'
-                        : 'file-entry'
-                    }
-                    aria-current={
-                      file.id === activeFile?.id ? 'page' : undefined
-                    }
-                    onClick={() => {
-                      if (file.id !== activeFile?.id && canLeaveFile()) {
-                        setFileId(file.id);
-                        setFileForm(null);
-                      }
-                    }}
-                  >
-                    <span className="file-type" aria-hidden="true">
-                      ✎
-                    </span>
-                    <span>{file.name}</span>
-                  </button>
-                ))}
-              </nav>
-            </aside>
-            <section className="editor-pane" aria-label="Code editor">
-              <div className="editor-tabs">
-                <div className="active-tab">
-                  <span className="file-type">✎</span>{' '}
-                  {activeFile?.name ?? 'Select a file'}
-                </div>
-                <div className="editor-controls">
-                  <label className="language-control">
-                    <span>Language</span>
-                    <select
-                      title="Changes highlighting for this file; create a new file to keep separate code."
-                      value={language}
-                      onChange={(event) =>
-                        setLanguage(event.target.value as Language)
-                      }
-                    >
-                      <option value="typescript">TypeScript</option>
-                      <option value="javascript">JavaScript</option>
-                      <option value="python">Python</option>
-                      <option value="java">Java</option>
-                      <option value="c">C</option>
-                      <option value="cpp">C++</option>
-                    </select>
-                  </label>
-                </div>
-              </div>
-              <div className="editor-content">
-                <PresenceBar
-                  awareness={awareness}
-                  connected={status === 'connected'}
-                />
-                <div className="editor-breadcrumb">
-                  {workspace?.name} <span>›</span>{' '}
-                  <strong>{activeFile?.name ?? 'Select a file'}</strong>
-                </div>
-                <Suspense
-                  fallback={
-                    <p className="editor-loading" role="status">
-                      Loading editor…
-                    </p>
-                  }
-                >
-                  {document ? (
-                    <CodeEditor
-                      document={document}
-                      awareness={awareness}
-                      language={language}
-                      readOnly={restoring}
-                    />
-                  ) : (
-                    <p className="editor-loading" role="status">
-                      {filesError && !activeFile
-                        ? 'Unable to load files. Check the workspace setup.'
-                        : filesLoading || !activeFile
-                          ? 'Loading workspace files...'
-                          : status === 'error'
-                            ? 'Unable to start the editor. Please reload the page.'
-                            : 'Preparing workspace…'}
-                    </p>
-                  )}
                 </Suspense>
               </div>
-              <div className="output-panel">
-                <div className="output-header">
+            )}
+            <div className={`ide${showFiles ? '' : ' ide-files-hidden'}`}>
+              <aside
+                id="file-explorer"
+                className="file-sidebar"
+                aria-label="Files"
+                hidden={!showFiles}
+              >
+                <div className="panel-title">
+                  <span>EXPLORER</span>
+                  <span className="file-count">{files.length}</span>
+                </div>
+                <div className="project-label">
+                  <span className="project-icon" aria-hidden="true">&lt;/&gt;</span>
+                  <span className="project-name">{workspace?.name}<small>Workspace files</small></span>
+                </div>
+                <div className="file-actions">
                   <button
-                    className="output-toggle"
-                    onClick={() => setShowOutput(!showOutput)}
-                    aria-expanded={showOutput}
-                    aria-controls="output-content"
+                    type="button"
+                    disabled={restoring}
+                    onClick={() => {
+                      setFileForm('create');
+                      setFileName('');
+                      setFilesError('');
+                    }}
                   >
-                    Output{' '}
-                    <span aria-hidden="true">{showOutput ? '−' : '+'}</span>
+                    + New file
                   </button>
-                  <span className="coming-soon">SINGLE FILE</span>
+                  <button
+                    type="button"
+                    disabled={!activeFile || restoring}
+                    onClick={() => {
+                      setFileForm('rename');
+                      setFileName(activeFile?.name ?? '');
+                      setFilesError('');
+                    }}
+                  >
+                    Rename
+                  </button>
                 </div>
-                <div id="output-content" hidden={!showOutput}>
-                  {document && workspace && activeFile && (
-                    <ExecutionPanel
-                      key={activeFile.id}
-                      workspaceId={workspace.id}
-                      fileId={activeFile.id}
-                      document={document}
-                      language={language}
-                      enabled={status === 'connected' && !restoring}
+                {fileForm && (
+                  <form
+                    className="file-form"
+                    onSubmit={(event) => void handleFileForm(event)}
+                  >
+                    <label htmlFor="file-name">
+                      {fileForm === 'create' ? 'New file name' : 'Rename file'}
+                    </label>
+                    <input
+                      id="file-name"
+                      value={fileName}
+                      onChange={(event) => setFileName(event.target.value)}
+                      placeholder="e.g. main.c"
+                      maxLength={100}
+                      required
+                      autoFocus
+                      disabled={restoring}
                     />
-                  )}
+                    <div>
+                      <button type="submit" disabled={fileBusy || restoring}>
+                        {fileBusy
+                          ? 'Saving...'
+                          : fileForm === 'create'
+                            ? 'Create'
+                            : 'Rename'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={fileBusy || restoring}
+                        onClick={() => setFileForm(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
+                {filesError && (
+                  <p className="file-error" role="alert">
+                    {filesError}
+                  </p>
+                )}
+                {filesLoading && (
+                  <p className="sidebar-hint" role="status">
+                    Loading files...
+                  </p>
+                )}
+                <nav className="file-list" aria-label="Workspace files">
+                  {files.map((file) => (
+                    <button
+                      key={file.id}
+                      type="button"
+                      disabled={restoring}
+                      className={
+                        file.id === activeFile?.id
+                          ? 'file-entry file-entry-active'
+                          : 'file-entry'
+                      }
+                      aria-current={
+                        file.id === activeFile?.id ? 'page' : undefined
+                      }
+                      onClick={() => {
+                        if (file.id !== activeFile?.id && canLeaveFile()) {
+                          setFileId(file.id);
+                          setFileForm(null);
+                        }
+                      }}
+                    >
+                      <span className="file-type" aria-hidden="true">
+                        &lt;/&gt;
+                      </span>
+                      <span>{file.name}</span>
+                    </button>
+                  ))}
+                </nav>
+              </aside>
+              <section className={`editor-pane${showOutput ? '' : ' output-collapsed'}`} aria-label="Code editor">
+                <div className="editor-tabs">
+                  <div className="active-tab">
+                    <span className="file-type">&lt;/&gt;</span>{' '}
+                    {activeFile?.name ?? 'Select a file'}
+                  </div>
+                  <div className="editor-controls">
+                    <label className="language-control">
+                      <span>Language</span>
+                      <select
+                        title="Changes highlighting for this file; create a new file to keep separate code."
+                        value={language}
+                        onChange={(event) =>
+                          setLanguage(event.target.value as Language)
+                        }
+                      >
+                        <option value="typescript">TypeScript</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="python">Python</option>
+                        <option value="java">Java</option>
+                        <option value="c">C</option>
+                        <option value="cpp">C++</option>
+                      </select>
+                    </label>
+                  </div>
                 </div>
-              </div>
-              <div className="editor-footer">
-                <span>✳ &nbsp; CodeFlux preview</span>
-                <span
-                  className={`connection-status connection-${status}`}
-                  role="status"
-                  aria-live="polite"
-                >
-                  {status === 'connected'
-                    ? saveStatus === 'saved'
-                      ? 'Saved'
-                      : saveStatus === 'error'
-                        ? 'Save failed or unavailable - copy your code'
-                        : saveStatus === 'saving'
-                          ? 'Saving…'
-                          : 'Checking save status…'
-                    : status === 'syncing'
-                      ? 'Connected, syncing…'
-                      : status === 'connecting'
-                        ? 'Connecting…'
-                        : status === 'error'
-                          ? 'Unable to start workspace'
-                          : 'Disconnected - edits remain on this page'}
-                </span>
-              </div>
-            </section>
-          </div>
-          <div className="workspace-caption">
-            <span>MADE FOR MAKING, TOGETHER.</span>
-            <button disabled={restoring} onClick={() => setView('dashboard')}>
-              ← Back to workspaces
-            </button>
-          </div>
-        </main>
-      )}
+                <div className="editor-content">
+                  <Suspense fallback={null}>
+                    <PresenceBar
+                      awareness={awareness}
+                      connected={status === 'connected'}
+                    />
+                  </Suspense>
+                  <div className="editor-breadcrumb">
+                    {workspace?.name} <span>›</span>{' '}
+                    <strong>{activeFile?.name ?? 'Select a file'}</strong>
+                  </div>
+                  <Suspense
+                    fallback={
+                      <p className="editor-loading" role="status">
+                        Loading editor…
+                      </p>
+                    }
+                  >
+                    {document ? (
+                      <CodeEditor
+                        document={document}
+                        awareness={awareness}
+                        language={language}
+                        readOnly={restoring}
+                      />
+                    ) : (
+                      <p className="editor-loading" role="status">
+                        {filesError && !activeFile
+                          ? 'Unable to load files. Check the workspace setup.'
+                          : filesLoading || !activeFile
+                            ? 'Loading workspace files...'
+                            : status === 'error'
+                              ? 'Unable to start the editor. Please reload the page.'
+                              : 'Preparing workspace…'}
+                      </p>
+                    )}
+                  </Suspense>
+                </div>
+                <div className="output-panel">
+                  <div className="output-header">
+                    <button
+                      className="output-toggle"
+                      onClick={() => setShowOutput(!showOutput)}
+                      aria-expanded={showOutput}
+                      aria-controls="output-content"
+                    >
+                      Run &amp; output{' '}
+                      <span aria-hidden="true">{showOutput ? '−' : '+'}</span>
+                    </button>
+                    <span className="coming-soon">CURRENT FILE</span>
+                  </div>
+                  <div id="output-content" hidden={!showOutput}>
+                    {document && workspace && activeFile && (
+                      <Suspense fallback={<p role="status">Loading output…</p>}>
+                        <ExecutionPanel
+                          key={activeFile.id}
+                          workspaceId={workspace.id}
+                          fileId={activeFile.id}
+                          document={document}
+                          language={language}
+                          enabled={status === 'connected' && !restoring}
+                        />
+                      </Suspense>
+                    )}
+                  </div>
+                </div>
+                <div className="editor-footer">
+                  <span>✳ &nbsp; CodeFlux preview</span>
+                  <span
+                    className={`connection-status connection-${status}`}
+                    role="status"
+                    aria-live="polite"
+                  >
+                    {status === 'connected'
+                      ? saveStatus === 'saved'
+                        ? 'Saved'
+                        : saveStatus === 'error'
+                          ? 'Save failed or unavailable - copy your code'
+                          : saveStatus === 'saving'
+                            ? 'Saving…'
+                            : 'Checking save status…'
+                      : status === 'syncing'
+                        ? 'Connected, syncing…'
+                        : status === 'connecting'
+                          ? 'Connecting…'
+                          : status === 'error'
+                            ? 'Unable to start workspace'
+                            : 'Disconnected - edits remain on this page'}
+                  </span>
+                </div>
+              </section>
+            </div>
+            <div className="workspace-caption">
+              <span>MADE FOR MAKING, TOGETHER.</span>
+              <button disabled={restoring} onClick={() => setView('dashboard')}>
+                ← Back to workspaces
+              </button>
+            </div>
+          </main>
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 Status values: Not started, In progress, Blocked, Complete. Dates and owners are intentionally unassigned until the team agrees on them.
 
-**Next verification task:** Begin Phase 8 (Step 17): execute the full system test pass and log evidence in [test-execution-log.md](test-execution-log.md).
+**Next verification task:** Complete the remaining live checks in the [Step 17 system test report](system-test-report.md).
 
 
 
@@ -17,7 +17,7 @@ Status values: Not started, In progress, Blocked, Complete. Dates and owners are
 | 5 | 12-14 | Persistence and recovery (MVP: Step 12; post-MVP: multi-file and snapshots). | MVP / Post-MVP | Complete; functionality verified by user | Unassigned | TBD |
 | 6 | 15 | Live presence and collaborator cursors (Yjs Awareness). | Post-MVP | Complete; user reported working | Unassigned | TBD |
 | 7 | 16 | Limited single-file Judge0 code execution. | Post-MVP | Complete; user reported working | Unassigned | TBD |
-| 8 | 17–19 | System testing, deployment preparation, final report and two-browser demo. | Delivery | Not started | Unassigned | TBD |
+| 8 | 17–19 | System testing, deployment preparation, final report and two-browser demo. | Delivery | In progress; Step 17 live checks pending | Unassigned | TBD |
 
 ## Milestone checklist
 
@@ -52,7 +52,7 @@ Status values: Not started, In progress, Blocked, Complete. Dates and owners are
 - [x] **Step 16:** Integrate Judge0 server-side for a small set of single-file, non-interactive languages. User reported programs run successfully on the configured Judge0-compatible provider; detailed live test results (two-tab isolation, non-member denial, error/stdin cases) were not separately provided.
 
 ### Phase 8: Testing, deployment and delivery
-- [ ] **Step 17:** Execute full system test pass and log evidence in [test-execution-log.md](test-execution-log.md).
+- [ ] **Step 17:** Execute full system test pass and log evidence in [test-execution-log.md](test-execution-log.md). Automated tests and quality checks passed; remaining live verification is listed in the [system test report](system-test-report.md).
 - [ ] **Step 18:** Prepare and verify deployment configuration (including persistent WebSockets) with two users.
 - [ ] **Step 19:** Finalize report and two-browser demonstration script based only on verified features.
 

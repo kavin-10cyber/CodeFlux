@@ -10,6 +10,7 @@ All project documentation is kept directly in this folder, with one file per sub
 
 ## Planning and evidence
 
+- [System test report](system-test-report.md) - Step 17 results and remaining live checks.
 - [Code execution setup](code-execution.md) - Judge0 configuration, limits and verification.
 - [Live presence](presence.md) - collaborator cursors and verification.
 - [Snapshot setup](snapshot-setup.md) - migration, restore behavior, and verification.

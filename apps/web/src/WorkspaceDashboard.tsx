@@ -138,197 +138,206 @@ export function WorkspaceDashboard({ onHome, onOpen }: Props) {
   }
 
   return (
-    <main className="dashboard page-width">
-      <div className="breadcrumbs">
-        <button onClick={onHome}>Home</button>
-        <span>/</span>
-        <span>Dashboard</span>
-      </div>
-      <div className="dashboard-heading">
-        <div>
-          <p className="section-kicker">
-            <span className="kicker-line" /> YOUR SPACE TO CREATE
-          </p>
-          <h1>
-            Welcome to <em>CodeFlux.</em>
-          </h1>
-          <p>Create a workspace and bring your team together.</p>
-        </div>
-        <span className="outline-icon" aria-hidden="true">
-          ✳
-        </span>
-      </div>
-      <div className="notice">
-        <span className="notice-icon" aria-hidden="true">
-          i
-        </span>
-        <span>
-          Open a workspace to collaborate with its members and save shared code.
-        </span>
-      </div>
-      <div className="section-heading">
-        <div>
-          <p className="overline">YOUR TEAM SPACES</p>
-          <h2>
-            Workspaces <span>{workspaces.length}</span>
-          </h2>
-        </div>
-        <button
-          className="button button-primary"
-          type="button"
-          disabled={loading}
-          onClick={() => {
-            setShowCreate(!showCreate);
-            setError('');
-          }}
-          aria-expanded={showCreate}
-        >
-          {showCreate ? 'Cancel' : '+ New workspace'}
+    <div className="dashboard-layout">
+      <aside className="dashboard-sidebar" aria-label="Dashboard navigation">
+        <div className="sidebar-intro"><span className="sidebar-intro-icon" aria-hidden="true">&lt;/&gt;</span><span><strong>Your space</strong><small>Build better together</small></span></div>
+        <span className="dashboard-sidebar-label">NAVIGATION</span>
+        <span className="dashboard-nav-active" aria-current="page"><span aria-hidden="true">▤</span> Workspaces <span className="sidebar-nav-count">{loading ? '–' : workspaces.length}</span></span>
+        <button type="button" onClick={onHome}>
+          ← &nbsp; Home
         </button>
-      </div>
-      {showCreate && (
-        <form
-          className="workspace-form"
-          onSubmit={(event) => void handleCreate(event)}
-        >
-          <label htmlFor="workspace-name">Workspace name</label>
-          <div className="workspace-form-row">
-            <input
-              id="workspace-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={80}
-              placeholder="e.g. Team project"
-              required
-            />
-            <button className="button button-primary" disabled={busy}>
-              {busy ? 'Creating…' : 'Create workspace'}
-            </button>
+        <div className="sidebar-note"><span aria-hidden="true">✦</span><strong>Made for teamwork</strong><p>Open a workspace to create and collaborate.</p></div>
+      </aside>
+      <main className="dashboard page-width">
+        <div className="breadcrumbs">
+          <button onClick={onHome}>Home</button>
+          <span>/</span>
+          <span>Dashboard</span>
+        </div>
+        <div className="dashboard-heading">
+          <div>
+            <h1>Your workspaces</h1>
+            <p>Your projects and teammates, all in one place.</p>
           </div>
-        </form>
-      )}
-      {error && (
-        <div className="auth-error" role="alert">
-          {error}
+          <button
+            className="button button-primary"
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              setShowCreate(!showCreate);
+              setError('');
+            }}
+            aria-expanded={showCreate}
+            aria-controls="create-workspace"
+          >
+            {showCreate ? 'Cancel' : '+ New workspace'}
+          </button>
         </div>
-      )}
-      {loading ? (
-        <p role="status">Loading workspaces…</p>
-      ) : workspaces.length === 0 && !error ? (
-        <p className="empty-workspaces">
-          No workspaces yet. Create one to add your teammates.
-        </p>
-      ) : workspaces.length > 0 ? (
-        <div className="workspace-grid">
-          {workspaces.map((workspace) => (
-            <article className="workspace-card" key={workspace.id}>
-              <div className="workspace-card-top">
-                <div className="folder-icon" aria-hidden="true">
-                  ⌘
-                </div>
-                <span className="sample-label">{workspace.role}</span>
-              </div>
-              <h3>{workspace.name}</h3>
-              <p>Collaborate with the people in this workspace.</p>
-              <div className="workspace-card-bottom">
-                <span>
-                  {workspace.role === 'owner' ? 'Owned by you' : 'Member'}
-                </span>
-                <div className="workspace-card-actions">
-                  <button type="button" onClick={() => onOpen(workspace)}>
-                    Open editor ↗
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(workspace.id)}
-                  >
-                    View members ↗
-                  </button>
-                </div>
-              </div>
-            </article>
-          ))}
+        <div className="notice">
+          <div>
+            <span className="notice-eyebrow">YOUR WORKSPACE</span>
+            <strong>A little progress, together.</strong>
+            <span>Open a workspace to collaborate with your team.</span>
+          </div>
         </div>
-      ) : null}
-      {selected && (
-        <section
-          className="workspace-details"
-          aria-labelledby="workspace-details-heading"
-        >
-          <div className="workspace-details-heading">
-            <h2 id="workspace-details-heading">
-              {details?.name ?? 'Workspace details'}
+        <div className="section-heading">
+          <div>
+            <h2>
+              All workspaces {!loading && <span>{workspaces.length}</span>}
             </h2>
-            <button
-              type="button"
-              className="toolbar-button"
-              onClick={() => setSelected(null)}
-            >
-              Close
-            </button>
+            <p>Choose a workspace to start collaborating.</p>
           </div>
-          {detailsLoading && <p role="status">Loading members…</p>}
-          {detailsError && (
-            <div className="auth-error" role="alert">
-              {detailsError}
+        </div>
+        {showCreate && (
+          <form
+            id="create-workspace"
+            className="workspace-form"
+            onSubmit={(event) => void handleCreate(event)}
+          >
+            <label htmlFor="workspace-name">Workspace name</label>
+            <div className="workspace-form-row">
+              <input
+                id="workspace-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={80}
+                placeholder="e.g. Team project"
+                required
+              />
+              <button className="button button-primary" disabled={busy}>
+                {busy ? 'Creating…' : 'Create workspace'}
+              </button>
             </div>
-          )}
-          {notice && (
-            <div className="auth-verified" role="status">
-              {notice}
-            </div>
-          )}
-          {details && (
-            <>
-              <p className="workspace-detail-description">
-                {details.role === 'owner'
-                  ? 'You are the owner.'
-                  : 'You are a member.'}{' '}
-                Members can see this list.
-              </p>
-              <ul className="member-list">
-                {members.map((member) => (
-                  <li key={member.user_id}>
-                    <span>{member.email ?? 'Email unavailable'}</span>
-                    <span className="sample-label">{member.role}</span>
-                  </li>
-                ))}
-              </ul>
-              {details.role === 'owner' && (
-                <form
-                  className="workspace-form member-form"
-                  onSubmit={(event) => void handleAddMember(event)}
-                >
-                  <label htmlFor="member-email">
-                    Add an existing registered user
-                  </label>
-                  <p>
-                    Use their confirmed account email. No invitation email will
-                    be sent.
-                  </p>
-                  <div className="workspace-form-row">
-                    <input
-                      id="member-email"
-                      type="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder="teammate@example.com"
-                      maxLength={254}
-                      required
-                    />
+          </form>
+        )}
+        {error && (
+          <div className="auth-error" role="alert">
+            {error}
+          </div>
+        )}
+        {loading ? (
+          <p role="status">Loading workspaces…</p>
+        ) : workspaces.length === 0 && !error ? (
+          <p className="empty-workspaces">
+            No workspaces yet. Create one to add your teammates.
+          </p>
+        ) : workspaces.length > 0 ? (
+          <div className="workspace-grid">
+            {workspaces.map((workspace) => (
+              <article className="workspace-card" key={workspace.id}>
+                <div className="workspace-card-top">
+                  <div className="folder-icon" aria-hidden="true">
+                    {workspace.name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <span className="sample-label">{workspace.role}</span>
+                </div>
+                <h3>{workspace.name}</h3>
+                <p>Shared workspace for your team's files and code.</p>
+                <div className="workspace-card-bottom">
+                  <span className="workspace-card-role">
+                    {workspace.role === 'owner' ? 'Owned by you' : 'Member'}
+                  </span>
+                  <div className="workspace-card-actions">
                     <button
-                      className="button button-primary"
-                      disabled={memberBusy}
+                      className="workspace-open"
+                      type="button"
+                      onClick={() => onOpen(workspace)}
                     >
-                      {memberBusy ? 'Adding…' : 'Add member'}
+                      Open editor ↗
+                    </button>
+                    <button
+                      className="workspace-members"
+                      type="button"
+                      onClick={() => setSelected(workspace.id)}
+                    >
+                      View members ↗
                     </button>
                   </div>
-                </form>
-              )}
-            </>
-          )}
-        </section>
-      )}
-    </main>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : null}
+        {selected && (
+          <section
+            className="workspace-details"
+            aria-labelledby="workspace-details-heading"
+          >
+            <div className="workspace-details-heading">
+              <h2 id="workspace-details-heading">
+                {details?.name ?? 'Workspace details'}
+              </h2>
+              <button
+                type="button"
+                className="toolbar-button"
+                onClick={() => setSelected(null)}
+              >
+                Close
+              </button>
+            </div>
+            {detailsLoading && <p role="status">Loading members…</p>}
+            {detailsError && (
+              <div className="auth-error" role="alert">
+                {detailsError}
+              </div>
+            )}
+            {notice && (
+              <div className="auth-verified" role="status">
+                {notice}
+              </div>
+            )}
+            {details && (
+              <>
+                <p className="workspace-detail-description">
+                  {details.role === 'owner'
+                    ? 'You are the owner.'
+                    : 'You are a member.'}{' '}
+                  Members can see this list.
+                </p>
+                <ul className="member-list">
+                  {members.map((member) => (
+                    <li key={member.user_id}>
+                      <span>{member.email ?? 'Email unavailable'}</span>
+                      <span className="sample-label">{member.role}</span>
+                    </li>
+                  ))}
+                </ul>
+                {details.role === 'owner' && (
+                  <form
+                    className="workspace-form member-form"
+                    onSubmit={(event) => void handleAddMember(event)}
+                  >
+                    <label htmlFor="member-email">
+                      Add an existing registered user
+                    </label>
+                    <p>
+                      Use their confirmed account email. No invitation email
+                      will be sent.
+                    </p>
+                    <div className="workspace-form-row">
+                      <input
+                        id="member-email"
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        placeholder="teammate@example.com"
+                        maxLength={254}
+                        required
+                      />
+                      <button
+                        className="button button-primary"
+                        disabled={memberBusy}
+                      >
+                        {memberBusy ? 'Adding…' : 'Add member'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
   );
 }

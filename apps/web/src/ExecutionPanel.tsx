@@ -90,13 +90,16 @@ export function ExecutionPanel({
   return (
     <div className="execution-panel">
       <p className="execution-note">
-        Runs the current editor text as {language}. Code and input are sent to
-        the configured execution service. Output is visible only in this tab.
+        Run the current file as {language}. Code and input are sent to the
+        configured execution service. Output is visible only in this tab.
       </p>
       <form onSubmit={(event) => void run(event)}>
+        <button type="submit" disabled={!enabled || busy}>
+          {busy ? 'Running…' : <><span aria-hidden="true">▶</span> Run code</>}
+        </button>
         <label htmlFor="execution-input">
           Standard input{' '}
-          <span>(optional; provided before the program starts)</span>
+          <span>Optional</span>
         </label>
         <textarea
           id="execution-input"
@@ -106,9 +109,6 @@ export function ExecutionPanel({
           rows={2}
           maxLength={8192}
         />
-        <button type="submit" disabled={!enabled || busy}>
-          {busy ? 'Running…' : 'Run code'}
-        </button>
       </form>
       {busy && <p role="status">Running code…</p>}
       {error && (
@@ -151,6 +151,13 @@ export function ExecutionPanel({
             !result.stderr &&
             !result.compileOutput &&
             !result.message && <p>Program finished without output.</p>}
+        </div>
+      )}
+      {!result && !busy && !error && (
+        <div className="execution-empty">
+          <span aria-hidden="true">&gt;_</span>
+          <strong>Ready when you are</strong>
+          <p>Your program’s output will appear here.</p>
         </div>
       )}
     </div>
