@@ -13,6 +13,7 @@ const port = Number(process.env.PORT ?? 4000);
 const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173';
 const app = express();
 app.use(cors({ origin: corsOrigin }));
+app.use('/api/collaboration', express.json({ limit: '96kb' }));
 app.use(express.json({ limit: '16kb' }));
 const authConfig = getSupabaseAuthConfig();
 const requireAuth = createRequireAuth(authConfig);

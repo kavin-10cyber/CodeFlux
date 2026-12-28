@@ -30,7 +30,8 @@
     "format": "prettier --write \"apps/**/*.{ts,tsx,js,jsx,css,json,html}\" \"tests/**/*.mjs\" \"*.{json,mjs}\"",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,jsx,css,json,html}\" \"tests/**/*.mjs\" \"*.{json,mjs}\"",
     "test:persistence": "npm run build --workspace=apps/server && node --test tests/persistence.test.mjs",
-    "test:snapshots": "npm run build --workspace=apps/server && node --test tests/snapshots.test.mjs"
+    "test:snapshots": "npm run build --workspace=apps/server && node --test tests/snapshots.test.mjs",
+    "test:execution": "npm run build --workspace=apps/server && node --test tests/execution.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

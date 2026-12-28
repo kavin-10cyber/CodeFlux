@@ -251,9 +251,33 @@ test(
     const storedDocuments = new Map();
     const storedSnapshots = new Map();
     let failDocumentSave = false;
+    let lastExecution;
     let snapshotBarrier = null;
     let releasePendingSnapshot;
     const authServer = createHttpServer(async (req, res) => {
+      if (req.url.startsWith('/submissions?') && req.method === 'POST') {
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        lastExecution = JSON.parse(body);
+        res.writeHead(201, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ token: 'browser-test-token' }));
+        return;
+      }
+      if (req.url.startsWith('/submissions/browser-test-token?')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            status: { id: 3, description: 'Accepted' },
+            stdout: Buffer.from('browser run output').toString('base64'),
+            stderr: null,
+            compile_output: null,
+            message: null,
+            time: '0.01',
+            memory: 100,
+          }),
+        );
+        return;
+      }
       if (req.url === '/auth/v1/user') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(mockUser));
@@ -393,6 +417,7 @@ test(
           SUPABASE_ANON_KEY: 'test-public-key',
           SUPABASE_SECRET_KEY: '',
           SUPABASE_SERVICE_ROLE_KEY: 'storage-key',
+          JUDGE0_URL: `http://127.0.0.1:${authServer.address().port}`,
         },
         stdio: 'ignore',
       });
@@ -613,11 +638,34 @@ test(
         .locator('.yRemoteSelectionHead')
         .first()
         .waitFor({ timeout: 15000 });
+      assert.match(
+        await pages[1]
+          .locator('.yRemoteSelectionHead')
+          .first()
+          .evaluate((element) => getComputedStyle(element, '::after').content),
+        /dev/,
+        'remote cursor has a visible participant name',
+      );
       await pages[0].keyboard.press('Shift+ArrowLeft');
       await pages[1]
         .locator('.yRemoteSelection')
         .first()
         .waitFor({ timeout: 15000 });
+      await pages[0].getByLabel(/Standard input/).fill('sample input');
+      await pages[0].getByRole('button', { name: 'Run code' }).click();
+      await pages[0]
+        .getByText('browser run output')
+        .waitFor({ timeout: 15000 });
+      assert.equal(await pages[1].getByText('browser run output').count(), 0);
+      assert.equal(
+        Buffer.from(lastExecution.source_code, 'base64').toString(),
+        'line one\nline two\nline three',
+      );
+      assert.equal(
+        Buffer.from(lastExecution.stdin, 'base64').toString(),
+        'sample input',
+      );
+      assert.equal(lastExecution.language_id, 54);
       await pages[1].waitForFunction(
         () =>
           document
@@ -629,6 +677,9 @@ test(
       );
       assert.equal(await pages[0].locator('.editor-empty-hint').count(), 0);
       assert.equal(await pages[1].locator('.editor-empty-hint').count(), 0);
+      await pages[0]
+        .getByRole('textbox', { name: 'Source code editor' })
+        .focus();
       await pages[0].keyboard.press('Control+A');
       await pages[0].keyboard.press('Backspace');
       await pages[1]
@@ -955,6 +1006,15 @@ test(
         { timeout: 25000 },
       );
       console.log(`CACHED_FILE_SWITCH ${Date.now() - cachedSwitchStart}ms`);
+      for (const page of pages) {
+        await page.waitForFunction(
+          () =>
+            document.querySelectorAll('[aria-label="People in this file"] li')
+              .length === 2,
+          null,
+          { timeout: 15000 },
+        );
+      }
       assert.equal(
         collaborationSockets[0].length,
         socketsBeforeReturn,

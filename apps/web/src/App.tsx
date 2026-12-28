@@ -10,6 +10,7 @@ import { AuthPanel } from './AuthPanel';
 import { WorkspaceDashboard } from './WorkspaceDashboard';
 import { SnapshotPanel } from './SnapshotPanel';
 import { PresenceBar } from './PresenceBar';
+import { ExecutionPanel } from './ExecutionPanel';
 import { useAuth } from './useAuth';
 import { useCollaboration } from './useCollaboration';
 import type { Workspace } from './workspaces';
@@ -658,12 +659,20 @@ export function App() {
                     Output{' '}
                     <span aria-hidden="true">{showOutput ? '−' : '+'}</span>
                   </button>
-                  <span className="coming-soon">COMING SOON</span>
+                  <span className="coming-soon">SINGLE FILE</span>
                 </div>
-                <p id="output-content" hidden={!showOutput}>
-                  <span>›_</span> Run output will appear here once code
-                  execution is available.
-                </p>
+                <div id="output-content" hidden={!showOutput}>
+                  {document && workspace && activeFile && (
+                    <ExecutionPanel
+                      key={activeFile.id}
+                      workspaceId={workspace.id}
+                      fileId={activeFile.id}
+                      document={document}
+                      language={language}
+                      enabled={status === 'connected' && !restoring}
+                    />
+                  )}
+                </div>
               </div>
               <div className="editor-footer">
                 <span>✳ &nbsp; CodeFlux preview</span>

@@ -4,7 +4,7 @@ React, Vite, and TypeScript frontend for Project 1433 (CodeFlux).
 
 **Current status:** Multi-file creation, renaming and file-specific collaboration are implemented. The user applied the migration and reported that files work on the team project. Follow [multi-file setup](../../docs/multi-file-setup.md) before migrating another environment.
 
-Named snapshots and shared-file restore are implemented, but require the separate [snapshot migration and verification](../../docs/snapshot-setup.md). Restore makes a safety snapshot first; concurrent or offline edits may still merge afterward.
+Named snapshots and shared-file restore are implemented; see [snapshot setup](../../docs/snapshot-setup.md). Restore makes a safety snapshot first; concurrent or offline edits may still merge afterward.
 
 
 
@@ -28,7 +28,7 @@ the dashboard opens, so the welcome screen does not download Monaco. New Monaco
 models use LF line endings to keep multiline edit offsets aligned with Yjs on
 Windows.
 
-`src/useCollaboration.ts` creates a Yjs document for the selected file, obtains a one-use connection ticket, and reconnects with a fresh ticket. `src/CodeEditor.tsx` binds the document to Monaco. The editor loads when the dashboard is opened. Highlighting defaults from the file extension; local overrides do not change the file. Execution is not implemented. The editor displays a database-confirmed save status. Until setup is complete, collaboration fails closed; unsaved changes can be lost on abrupt termination or failed saves.
+`src/useCollaboration.ts` creates a Yjs document for the selected file, obtains a one-use connection ticket, and reconnects with a fresh ticket. `src/CodeEditor.tsx` binds the document to Monaco. The editor loads when the dashboard is opened. Highlighting defaults from the file extension; local overrides do not change the file. Execution requires [Judge0 setup](../../docs/code-execution.md). The editor displays a database-confirmed save status. Until setup is complete, collaboration fails closed; unsaved changes can be lost on abrupt termination or failed saves.
 
 
 Monaco is pinned in both the root and web workspace. The root dependency lets npm apply the root DOMPurify override across the workspace dependency graph; this works around [npm workspace override behavior](https://github.com/npm/cli/issues/9659). Retest the editor and remove the duplicate root dependency and override when a compatible Monaco release includes a patched DOMPurify version.

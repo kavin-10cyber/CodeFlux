@@ -1,6 +1,6 @@
 ﻿# File snapshot setup and verification
 
-Step 14 adds named snapshots, previews, and shared-file restore. The implementation and migration are prepared. **The snapshot migration and live end-to-end checks have not been run against the team's Supabase project from this environment.** The automated tests use mock identity and database services.
+Step 14 adds named snapshots, previews, and shared-file restore. The user reported that setup and functionality work on the team project. Detailed live test results and isolated SQL permission test results were not provided. The automated tests use mock identity and database services.
 
 ## Apply the migration
 

@@ -10,6 +10,8 @@ All project documentation is kept directly in this folder, with one file per sub
 
 ## Planning and evidence
 
+- [Code execution setup](code-execution.md) - Judge0 configuration, limits and verification.
+- [Live presence](presence.md) - collaborator cursors and verification.
 - [Snapshot setup](snapshot-setup.md) - migration, restore behavior, and verification.
 - [Multi-file setup](multi-file-setup.md) - preserving existing code, migration, and verification.
 - [Document persistence setup](persistence-setup.md) - migration, server secret, recovery and tests.

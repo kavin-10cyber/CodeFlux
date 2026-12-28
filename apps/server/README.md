@@ -64,6 +64,8 @@ npm run start --workspace=apps/server
 | `GET`, `POST` | `/api/collaboration/:workspaceId/files/:fileId/snapshots` | Lists paginated history or creates a named snapshot for a member. |
 | `GET` | `/api/collaboration/:workspaceId/files/:fileId/snapshots/:snapshotId` | Previews a snapshot belonging to that file. |
 | `POST` | `/api/collaboration/:workspaceId/files/:fileId/snapshots/:snapshotId/restore` | Creates a safety snapshot, checks for changes, and applies the restore. |
+| `POST` | `/api/collaboration/:workspaceId/files/:fileId/execute` | Runs submitted single-file source through the configured Judge0 provider for an authorized member. |
 
 See [workspace setup](../../docs/workspace-setup.md) for the migration, permissions and verification guidance.
 Snapshot storage requires [the Step 14 migration](../../docs/snapshot-setup.md); concurrent or offline edits can merge after a restore.
+Execution requires a trusted, separately configured service; see [code execution setup](../../docs/code-execution.md).

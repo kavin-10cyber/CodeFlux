@@ -2,7 +2,7 @@
 
 **Status:** Proposed design; implementation and specific deployment choices are pending.
 
-The implementation supports authenticated, file-specific rooms, database persistence and named snapshots. The snapshot migration and live verification remain pending. Presence UI, execution and deployment are planned. Automated authorization tests use mock services. See [multi-file setup](multi-file-setup.md) and [snapshot setup](snapshot-setup.md).
+The implementation supports authenticated, file-specific rooms, database persistence, snapshots and presence. The user reported snapshots and presence work. The execution integration requires a configured Judge0 instance and live verification; deployment remains planned. Automated authorization tests use mock services. See [multi-file setup](multi-file-setup.md), [snapshot setup](snapshot-setup.md) and [code execution](code-execution.md).
 
 
 ## Overview

@@ -11,6 +11,7 @@ import {
   type SupabaseAuthConfig,
 } from './auth.js';
 import { DocumentStore } from './document-store.js';
+import { createExecutionHandler } from './execution.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ticketLifetime = 30_000;
@@ -109,6 +110,12 @@ export function createCollaboration(
     next();
   };
   const snapshotPath = '/:workspaceId/files/:fileId/snapshots';
+  router.post(
+    '/:workspaceId/files/:fileId/execute',
+    requireAuth,
+    requireSnapshotAccess,
+    createExecutionHandler(),
+  );
   const validHash = (value: unknown): value is string =>
     typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 

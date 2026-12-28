@@ -2,7 +2,7 @@
 
 Real-time collaborative code editor with distributed synchronization.
 
-**Current status:** Named snapshot creation, preview and restore are implemented but require the Step 14 migration and live verification. Follow [snapshot setup](docs/snapshot-setup.md). The user reported multi-file support works on the team project; isolated database permission tests remain unrun in this environment.
+**Current status:** The user reported multi-file support, snapshots and live presence work on the team project. Code execution is implemented but requires a configured Judge0 service and live verification; see [code execution setup](docs/code-execution.md). Isolated database permission tests remain unrun in this environment.
 
 
 
@@ -64,6 +64,7 @@ Or run them individually:
 | `npm run build` | Build both `apps/server` and `apps/web` |
 | `npm run test:persistence` | Test save failure, retry, disconnect flush and restart recovery with mock storage |
 | `npm run test:snapshots` | Test snapshot access, restore conflicts, safety copies and failure behavior with mock storage |
+| `npm run test:execution` | Test execution permissions, limits and Judge0 integration with mocked services |
 | `npm run test:collaboration` | Test workspace authorization, room isolation and Yjs synchronization with mocked Supabase |
 | `npm run test:auth` | Test server-side authentication against a mock Supabase endpoint |
 | `npm run test:workspaces` | Test workspace API behavior against mocked identity and database services |

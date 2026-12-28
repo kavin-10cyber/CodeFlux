@@ -29,3 +29,5 @@ Record meaningful project-level changes and link to the relevant issue, pull req
 | 2026-12-28 | Added file creation, rename, per-file editor rooms and per-file persistence with a legacy-state migration; live migration and SQL permission tests remain pending. | Step 13 in progress |
 | 2026-12-28 | Improved file switching with short-lived in-memory connections for confirmed-saved files and parallel identity and membership checks. | File-switch performance |
 | 2026-12-28 | Added named per-file snapshots, paginated history, preview and guarded shared restore with a safety copy. | Step 14 in progress; live migration and verification pending |
+| 2026-12-28 | Added per-file participant list and colored shared cursors and selections. | Step 15 in progress; live verification pending |
+| 2026-12-28 | Added authorized single-file Judge0 execution, input and output UI, execution limits and provider setup guidance. | Step 16 in progress; live provider verification pending |
