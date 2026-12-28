@@ -16,13 +16,11 @@ Both the HTTP Express API and the Yjs WebSocket synchronization service expose w
    - `apps/server` verifies the token server-side (via Supabase Auth SDK or JWT verification using server-side configuration — never trusting decoded payloads without signature verification).
    - For every workspace, file, snapshot, and execution route, `apps/server` queries PostgreSQL to confirm the authenticated user is a member (or owner where required) of the target workspace.
 3. **WebSocket handshake authorization:**
-   - Browser WebSocket APIs do not support arbitrary `Authorization` headers. Clients will pass the short-lived Supabase access token via the WebSocket connection query string or `Sec-WebSocket-Protocol` subprotocol (preferred if avoiding URL query logging — finalize exact mechanism in Step 11).
-   - Before upgrading the connection or joining a Yjs room, `apps/server` verifies the token and confirms workspace membership for the requested `fileId`. Unauthorized upgrades are rejected with HTTP `401`/`403` and closed immediately.
-   - Room names are derived server-side from validated `(workspace_id, file_id)` pairs so a user cannot access another workspace's document by changing an ID.
-4. **Revocation and expiry (baseline policy):**
-   - Track active WebSocket connections mapped by `(userId, workspaceId)`.
-   - When a member is removed from a workspace via the API, actively close their open WebSocket connections for that workspace immediately.
-   - Periodically or on token expiry, revalidate active connections and close expired sessions so clients must reconnect with a refreshed token.
+   - The browser obtains a random, one-use, 30-second ticket through an authenticated HTTP request. The ticket (not the Supabase access token) is passed in the WebSocket query string. Proxy and access logs must omit query strings.
+   - Before issuing a ticket and before upgrading, the server verifies the access token with Supabase Auth and checks workspace membership using the caller's database permissions. Room names are derived from the validated workspace ID.
+4. **Revocation and expiry:**
+   - The server revalidates identity and membership approximately every 60 seconds and closes connections if checks fail. Revocation is therefore not immediate; no member-removal API exists yet. The client obtains a new ticket when reconnecting.
+   - Tickets and rooms are currently process-local; multi-instance deployments require shared coordination.
 5. **Credential separation:**
    - Only the Supabase URL and public/anon key may exist in `apps/web` (via `VITE_*` env vars).
    - Service-role keys, database passwords, JWT secrets, and Judge0 API keys stay strictly in `apps/server` environment variables and are never committed.
@@ -36,7 +34,7 @@ Both the HTTP Express API and the Yjs WebSocket synchronization service expose w
 ## Consequences and follow-up
 
 - **Positive:** Leverages Supabase Auth for secure password handling and session lifecycle while keeping all authorization decisions enforced server-side across both HTTP and WebSockets.
-- **Trade-off:** Passing tokens during WebSocket upgrade requires care to avoid logging tokens in proxy/access logs, and active connection tracking adds modest complexity in `apps/server`.
+- **Trade-off:** Ticket URLs must be redacted from proxy and access logs; periodic checks mean a bounded revocation delay and fail closed on verification outages.
 - **Unverified assumptions:**
   - Team members have access to a free-tier Supabase project (or agreed local setup) for development and testing.
   - Supabase email confirmation settings during development will be documented so teammates can register and test smoothly.

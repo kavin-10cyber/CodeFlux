@@ -10,7 +10,11 @@ All project documentation is kept directly in this folder, with one file per sub
 
 ## Planning and evidence
 
+- [Snapshot setup](snapshot-setup.md) - migration, restore behavior, and verification.
+- [Multi-file setup](multi-file-setup.md) - preserving existing code, migration, and verification.
+- [Document persistence setup](persistence-setup.md) - migration, server secret, recovery and tests.
 - [Project plan](project-plan.md) — milestones and status.
+- [Workspace setup and verification](workspace-setup.md) — migration, permissions and live checks.
 - [Team GitHub workflow](team-workflow.md) — setup, branches, reviews and secret handling.
 - [Risk and issue register](risk-and-issue-register.md).
 - [Meeting records](meeting-records.md) and [meeting template](meeting-template.md).

@@ -2,12 +2,14 @@
 
 Real-time collaborative code editor with distributed synchronization.
 
-**Current status:** The sample workspace has a Monaco editor and an unauthenticated, in-memory WebSocket collaboration prototype for local development. Two-client browser and protocol tests pass. There is no persistence or access control; do not use private code. Authentication, real workspaces, snapshots, and execution are not yet implemented.
+**Current status:** Named snapshot creation, preview and restore are implemented but require the Step 14 migration and live verification. Follow [snapshot setup](docs/snapshot-setup.md). The user reported multi-file support works on the team project; isolated database permission tests remain unrun in this environment.
+
+
 
 ## Repository guide
 
 - `apps/web/` — React, Vite, and TypeScript browser application.
-- `apps/server/` — Node.js, Express, and TypeScript API server (planned: Yjs WebSocket service).
+- `apps/server/` — Node.js, Express, and TypeScript API and Yjs WebSocket service.
 - `packages/shared/` — reserved for shared types and validation, when needed.
 - `docs/` — project proposal, architecture, ADRs, plans and living records.
 - `tests/` — cross-component and end-to-end test scenarios.
@@ -30,11 +32,11 @@ Install all workspace dependencies from the repository root:
 npm install
 ```
 
-Optional local environment overrides (never commit real `.env` files):
+Create local environment files only if they do not already exist (never commit real `.env` files):
 
 ```powershell
-Copy-Item apps/server/.env.example apps/server/.env
-Copy-Item apps/web/.env.example apps/web/.env
+if (!(Test-Path apps/server/.env)) { Copy-Item apps/server/.env.example apps/server/.env }
+if (!(Test-Path apps/web/.env)) { Copy-Item apps/web/.env.example apps/web/.env }
 ```
 
 ## Running locally
@@ -60,13 +62,17 @@ Or run them individually:
 | `npm run format:check` | Check Prettier formatting |
 | `npm run format` | Apply Prettier formatting |
 | `npm run build` | Build both `apps/server` and `apps/web` |
-| `npm run test:collaboration` | Test two Yjs clients against the local prototype server |
+| `npm run test:persistence` | Test save failure, retry, disconnect flush and restart recovery with mock storage |
+| `npm run test:snapshots` | Test snapshot access, restore conflicts, safety copies and failure behavior with mock storage |
+| `npm run test:collaboration` | Test workspace authorization, room isolation and Yjs synchronization with mocked Supabase |
+| `npm run test:auth` | Test server-side authentication against a mock Supabase endpoint |
+| `npm run test:workspaces` | Test workspace API behavior against mocked identity and database services |
 | `npm run test:browser` | Test two Chromium browser contexts; requires installed Chrome/Edge or `CODEFLUX_BROWSER_PATH` |
 
-## Local collaboration prototype
+## Workspace collaboration and saving
 
-Run `npm run dev`, open `http://localhost:5173` in two browser windows on the same computer, and open the sample workspace in each. Both should show **Synced to local server**; type in either editor to check synchronization. The file begins empty. The server runs only on `127.0.0.1`; this prototype is not for teammates on other machines or deployment.
+Complete [workspace setup](docs/workspace-setup.md), [document persistence setup](docs/persistence-setup.md), and [multi-file setup](docs/multi-file-setup.md), including the new database migration and server-only secret. Start with `npm run dev`, sign in, and open a workspace. Members can edit together. Wait for **Saved** before leaving; if saving fails, copy your code and keep the page open. A crash, failed save or prolonged outage can lose unsaved edits.
 
-There is no authentication, authorization, or persistence. All local users access one shared file, which remains in server memory after users disconnect and is lost when the server restarts. Changes made offline may be lost if the page is closed or refreshed. The WebSocket endpoint is enabled only by the development server command and is disabled by the normal production start command. The Vite proxy currently requires frontend port 5173 and server port 4000.
+For deployment use HTTPS/WSS, configure the exact frontend `CORS_ORIGIN`, and omit WebSocket query strings from proxy logs. Tickets and room state currently require a single server process; multiple replicas are not supported. Never expose passwords, service-role or secret keys, tickets or `.env` contents.
 
 See [apps/web/README.md](apps/web/README.md) and [apps/server/README.md](apps/server/README.md) for app-specific details.

@@ -7,6 +7,12 @@
     "apps/web",
     "apps/server"
   ],
+  "dependencies": {
+    "monaco-editor": "0.58.0"
+  },
+  "overrides": {
+    "dompurify": "^3.5.2"
+  },
   "engines": {
     "node": ">=20.0.0"
   },
@@ -16,11 +22,15 @@
     "dev:web": "npm run dev --workspace=apps/web",
     "build": "npm run build --workspace=apps/server && npm run build --workspace=apps/web",
     "typecheck": "npm run typecheck --workspace=apps/server && npm run typecheck --workspace=apps/web",
+    "test:auth": "npm run build --workspace=apps/server && node --test tests/auth.test.mjs",
+    "test:workspaces": "npm run build --workspace=apps/server && node --test tests/workspaces.test.mjs",
     "test:collaboration": "npm run build --workspace=apps/server && node --test tests/collaboration.test.mjs",
     "test:browser": "npm run build --workspace=apps/server && node --test tests/browser-collaboration.test.mjs",
     "lint": "eslint .",
     "format": "prettier --write \"apps/**/*.{ts,tsx,js,jsx,css,json,html}\" \"tests/**/*.mjs\" \"*.{json,mjs}\"",
-    "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,jsx,css,json,html}\" \"tests/**/*.mjs\" \"*.{json,mjs}\""
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,jsx,css,json,html}\" \"tests/**/*.mjs\" \"*.{json,mjs}\"",
+    "test:persistence": "npm run build --workspace=apps/server && node --test tests/persistence.test.mjs",
+    "test:snapshots": "npm run build --workspace=apps/server && node --test tests/snapshots.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

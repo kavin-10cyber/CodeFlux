@@ -2,7 +2,8 @@
 
 **Status:** Proposed design; implementation and specific deployment choices are pending.
 
-The current Step 7 prototype implements one unauthenticated, in-memory room on localhost in development only. It does not yet implement the access control, persistence, real workspace mapping or other production-oriented behavior described below. See the [project README](../README.md#local-collaboration-prototype) for its limits and test instructions.
+The implementation supports authenticated, file-specific rooms, database persistence and named snapshots. The snapshot migration and live verification remain pending. Presence UI, execution and deployment are planned. Automated authorization tests use mock services. See [multi-file setup](multi-file-setup.md) and [snapshot setup](snapshot-setup.md).
+
 
 ## Overview
 
@@ -43,7 +44,7 @@ Express handles workspace and file management, membership, snapshots and executi
 
 ### Synchronization and presence
 
-The service authenticates WebSocket connections, verifies workspace access, loads persisted state and exchanges Yjs updates for each file. Yjs Awareness distributes ephemeral presence, cursors and selections; presence expires on disconnect and is not durable document content. A revocation strategy for already connected users remains to be decided.
+The service authenticates WebSocket connections, verifies workspace access, loads persisted state and exchanges Yjs updates for each file. Yjs Awareness distributes ephemeral presence, cursors and selections; presence expires on disconnect and is not durable document content. Active connections are revalidated approximately every 60 seconds; immediate revocation is not yet implemented.
 
 Yjs replicas converge when they receive the same updates. Convergence does not ensure user intent or syntactically valid code, particularly for overlapping edits.
 
@@ -98,7 +99,7 @@ Core baseline choices have been proposed in [architecture-decisions.md](architec
 
 Remaining open decisions to resolve in later steps:
 
-- Exact token transport on WebSocket upgrade (`Sec-WebSocket-Protocol` vs. query string) to avoid proxy URL logging (Step 11).
+- Multi-instance coordination and shared ticket storage for WebSocket connections (before deploying multiple server replicas).
 - Snapshot restore semantics under concurrent editing (Step 14).
 - Supported Judge0 languages, execution limits, and provider/self-hosting setup (Step 16).
 - Final hosting providers and measurable latency targets after establishing a baseline (Steps 8, 17–18).

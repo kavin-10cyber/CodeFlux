@@ -1,8 +1,29 @@
-import { lazy, Suspense, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import { AuthPanel } from './AuthPanel';
+import { WorkspaceDashboard } from './WorkspaceDashboard';
+import { SnapshotPanel } from './SnapshotPanel';
+import { PresenceBar } from './PresenceBar';
+import { useAuth } from './useAuth';
 import { useCollaboration } from './useCollaboration';
+import type { Workspace } from './workspaces';
+import type { Language } from './language-hints';
+import {
+  listFiles,
+  createFile,
+  renameFile,
+  languageForFile,
+  type WorkspaceFile,
+} from './files';
 import './App.css';
 
-type View = 'welcome' | 'dashboard' | 'workspace';
+type View = 'welcome' | 'dashboard' | 'workspace' | 'auth';
 const loadEditor = () => import('./CodeEditor');
 const CodeEditor = lazy(loadEditor);
 
@@ -21,11 +42,179 @@ function Brand() {
 
 export function App() {
   const [view, setView] = useState<View>('welcome');
-  const [workspaceOpened, setWorkspaceOpened] = useState(false);
-  const { document, status } = useCollaboration(workspaceOpened);
-  const [language, setLanguage] = useState('typescript');
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const auth = useAuth();
+  const authenticated = Boolean(auth.user);
+  const [files, setFiles] = useState<WorkspaceFile[]>([]);
+  const [fileId, setFileId] = useState<string | null>(null);
+  const [filesLoading, setFilesLoading] = useState(false);
+  const [filesError, setFilesError] = useState('');
+  const [fileForm, setFileForm] = useState<'create' | 'rename' | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [fileBusy, setFileBusy] = useState(false);
+  const workspaceRef = useRef<string | null>(null);
+  const filesRevision = useRef(0);
+  workspaceRef.current = workspace?.id ?? null;
+  const activeFile =
+    files.find(
+      (file) => file.id === fileId && file.workspace_id === workspace?.id,
+    ) ?? null;
+  const { document, awareness, status, saveStatus, message } = useCollaboration(
+    authenticated && !auth.loading ? (workspace?.id ?? null) : null,
+    authenticated && !auth.loading ? (activeFile?.id ?? null) : null,
+    authenticated && !auth.loading ? (auth.user?.id ?? null) : null,
+    authenticated && !auth.loading
+      ? (auth.user?.email?.split('@')[0] ?? null)
+      : null,
+  );
+  const [language, setLanguage] = useState<Language>('typescript');
   const [showFiles, setShowFiles] = useState(true);
   const [showOutput, setShowOutput] = useState(true);
+  const [showSnapshots, setShowSnapshots] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const visibleView =
+    (view === 'dashboard' || view === 'workspace') &&
+    (!authenticated || auth.loading)
+      ? 'auth'
+      : view;
+
+  useEffect(() => {
+    if (!auth.loading && !authenticated) setWorkspace(null);
+  }, [auth.loading, authenticated]);
+
+  useEffect(() => {
+    const workspaceId = authenticated && !auth.loading ? workspace?.id : null;
+    setFiles([]);
+    setFileId(null);
+    setFilesError('');
+    setFileForm(null);
+    setFileBusy(false);
+    if (!workspaceId) {
+      setFilesLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let initial = true;
+    setFilesLoading(true);
+    async function refresh() {
+      const revision = filesRevision.current;
+      try {
+        const result = await listFiles(workspaceId!, controller.signal);
+        if (!controller.signal.aborted && revision === filesRevision.current) {
+          setFiles(result.files);
+          setFileId((current) =>
+            result.files.some((file) => file.id === current)
+              ? current
+              : (result.files[0]?.id ?? null),
+          );
+          setFilesError('');
+        }
+      } catch (error) {
+        if (!controller.signal.aborted)
+          setFilesError(
+            error instanceof Error ? error.message : 'Unable to load files.',
+          );
+      } finally {
+        if (!controller.signal.aborted) {
+          if (initial) {
+            setFilesLoading(false);
+            initial = false;
+          }
+          timer = setTimeout(() => void refresh(), 8000);
+        }
+      }
+    }
+    void refresh();
+    return () => {
+      controller.abort();
+      if (timer) clearTimeout(timer);
+    };
+  }, [workspace?.id, authenticated, auth.loading]);
+
+  const activeFileName = activeFile?.name;
+  useEffect(() => {
+    if (activeFileName) setLanguage(languageForFile(activeFileName));
+  }, [fileId, activeFileName]);
+
+  function canLeaveFile(): boolean {
+    if (restoring) {
+      window.alert(
+        'Please wait until the restore finishes before switching files.',
+      );
+      return false;
+    }
+    return (
+      !document ||
+      (status === 'connected' && saveStatus === 'saved') ||
+      window.confirm(
+        'This file may have unsaved changes. Switch anyway? Copy your code first if needed.',
+      )
+    );
+  }
+
+  async function handleFileForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const workspaceId = workspace?.id;
+    if (!workspaceId || !fileForm || fileBusy) return;
+    if (fileForm === 'create' && !canLeaveFile()) return;
+    setFileBusy(true);
+    setFilesError('');
+    filesRevision.current++;
+    try {
+      const result =
+        fileForm === 'create'
+          ? await createFile(workspaceId, fileName)
+          : await renameFile(workspaceId, activeFile!.id, fileName);
+      if (workspaceRef.current !== workspaceId) return;
+      filesRevision.current++;
+      setFiles((current) =>
+        fileForm === 'create'
+          ? [...current, result.file]
+          : current.map((file) =>
+              file.id === result.file.id ? result.file : file,
+            ),
+      );
+      if (fileForm === 'create') setFileId(result.file.id);
+      setFileForm(null);
+      setFileName('');
+    } catch (error) {
+      if (workspaceRef.current === workspaceId)
+        setFilesError(
+          error instanceof Error ? error.message : 'Unable to manage files.',
+        );
+    } finally {
+      if (workspaceRef.current === workspaceId) setFileBusy(false);
+    }
+  }
+
+  // Prepare the editor only after the user reaches the dashboard. The welcome
+  // page stays lightweight, while its large editor modules can load in parallel
+  // with workspace selection and membership requests.
+  useEffect(() => {
+    if (visibleView !== 'dashboard') return;
+    const timer = window.setTimeout(() => {
+      void Promise.all([
+        loadEditor(),
+        import('yjs'),
+        import('y-websocket'),
+      ]).catch(() => {});
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [visibleView]);
+
+  useEffect(() => {
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (
+        restoring ||
+        (document && (status !== 'connected' || saveStatus !== 'saved'))
+      ) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [document, status, saveStatus, restoring]);
 
   return (
     <div className="app-shell">
@@ -33,6 +222,7 @@ export function App() {
         <button
           className="brand-button"
           onClick={() => setView('welcome')}
+          disabled={restoring}
           aria-label="CodeFlux home"
         >
           <Brand />
@@ -41,13 +231,58 @@ export function App() {
           <span className="preview-pill">
             <span /> PREVIEW MODE
           </span>
-          <button className="top-link" onClick={() => setView('dashboard')}>
+          <button
+            className="top-link"
+            disabled={restoring}
+            onClick={() => setView('dashboard')}
+          >
             Dashboard <span aria-hidden="true">↗</span>
+          </button>
+          <button
+            className="top-link"
+            disabled={restoring}
+            onClick={() => setView('auth')}
+          >
+            {auth.user ? (auth.user.email ?? 'Account') : 'Sign in'}
           </button>
         </div>
       </header>
 
-      {view === 'welcome' && (
+      {visibleView === 'auth' && (
+        <AuthPanel
+          user={auth.user}
+          loading={auth.loading}
+          error={auth.error}
+          notice={auth.notice}
+          isConfigured={auth.isConfigured}
+          requiresSignIn={view === 'dashboard' || view === 'workspace'}
+          onError={auth.setError}
+          onSignIn={auth.signIn}
+          onSignUp={auth.signUp}
+          onSignOut={async () => {
+            if (restoring) {
+              window.alert(
+                'Please wait until the restore finishes before signing out.',
+              );
+              return;
+            }
+            if (
+              workspace &&
+              document &&
+              (status !== 'connected' || saveStatus !== 'saved') &&
+              !window.confirm(
+                'Your code is not saved. Sign out and leave the workspace?',
+              )
+            )
+              return;
+            await auth.signOut();
+          }}
+          onVerifyWithServer={auth.verifyWithServer}
+          onBack={() => setView('welcome')}
+        />
+      )}
+
+      {visibleView === 'welcome' && (
         <main className="welcome-page">
           <div className="welcome-copy">
             <div className="section-kicker">
@@ -132,110 +367,49 @@ export function App() {
         </main>
       )}
 
-      {view === 'dashboard' && (
-        <main className="dashboard page-width">
-          <div className="breadcrumbs">
-            <button onClick={() => setView('welcome')}>Home</button>
-            <span>/</span>
-            <span>Dashboard</span>
-          </div>
-          <div className="dashboard-heading">
-            <div>
-              <p className="section-kicker">
-                <span className="kicker-line" /> YOUR SPACE TO CREATE
-              </p>
-              <h1>
-                Welcome to <em>CodeFlux.</em>
-              </h1>
-              <p>
-                Everything starts with a little idea and a place to build it.
-              </p>
-            </div>
-            <span className="outline-icon" aria-hidden="true">
-              ✳
-            </span>
-          </div>
-          <div className="notice">
-            <span className="notice-icon" aria-hidden="true">
-              i
-            </span>
-            <span>
-              <strong>You’re exploring a preview.</strong> Sign-in and saved
-              workspaces are coming soon.
-            </span>
-          </div>
-          <div className="section-heading">
-            <div>
-              <p className="overline">A PLACE TO GET STARTED</p>
-              <h2>
-                Explore a workspace <span>01</span>
-              </h2>
-            </div>
-            <button className="button button-disabled" disabled>
-              + &nbsp; New workspace
-            </button>
-          </div>
-          <article className="workspace-card">
-            <div className="workspace-card-top">
-              <div className="folder-icon" aria-hidden="true">
-                ⌘
-              </div>
-              <span className="sample-label">SAMPLE</span>
-            </div>
-            <h3>First workspace</h3>
-            <p>Explore the editor and try out a temporary scratch file.</p>
-            <div className="workspace-card-bottom">
-              <span>
-                <span className="tiny-dot" /> Development preview
-              </span>
-              <button
-                onClick={() => {
-                  void loadEditor().catch(() => {});
-                  setWorkspaceOpened(true);
-                  setView('workspace');
-                }}
-                aria-label="Open sample workspace"
-                onPointerEnter={() => {
-                  void loadEditor().catch(() => {});
-                }}
-                onFocus={() => {
-                  void loadEditor().catch(() => {});
-                }}
-              >
-                Open workspace <span aria-hidden="true">↗</span>
-              </button>
-            </div>
-          </article>
-          <div className="dashboard-footnote">
-            <span>✳</span>
-            <p>
-              <strong>Something good is taking shape.</strong>
-              <br />
-              Your team’s workspaces will live here once they’re ready.
-            </p>
-          </div>
-        </main>
+      {visibleView === 'dashboard' && (
+        <WorkspaceDashboard
+          key={auth.user?.id}
+          onHome={() => setView('welcome')}
+          onOpen={(next) => {
+            if (workspace && workspace.id !== next.id && !canLeaveFile())
+              return;
+            void loadEditor().catch(() => {});
+            setWorkspace(next);
+            setView('workspace');
+          }}
+        />
       )}
 
-      {view === 'workspace' && (
+      {visibleView === 'workspace' && (
         <main className="workspace-page">
           <div className="workspace-header">
             <div>
               <div className="breadcrumbs">
-                <button onClick={() => setView('dashboard')}>Workspaces</button>
+                <button
+                  disabled={restoring}
+                  onClick={() => setView('dashboard')}
+                >
+                  Workspaces
+                </button>
                 <span>/</span>
-                <span>First workspace</span>
+                <span>{workspace?.name}</span>
               </div>
               <h1>
-                First workspace <span className="sample-label">SAMPLE</span>
+                {workspace?.name}{' '}
+                <span className="sample-label">{workspace?.role}</span>
               </h1>
             </div>
             <div className="workspace-actions">
               <span className="preview-text">
-                <span className="tiny-dot" /> Preview only
+                <span className="tiny-dot" /> Shared workspace
               </span>
-              <button className="button button-disabled" disabled>
-                Invite team
+              <button
+                className="button toolbar-button"
+                disabled={restoring}
+                onClick={() => setView('dashboard')}
+              >
+                Manage members
               </button>
             </div>
           </div>
@@ -244,41 +418,60 @@ export function App() {
               !
             </span>
             <span>
-              {import.meta.env.DEV ? (
-                <>
-                  <strong>Local prototype: no authentication or saving.</strong>{' '}
-                  All local users share this file. Changes remain in server
-                  memory until it restarts. Offline edits may be lost when you
-                  refresh or close the page.
-                </>
-              ) : (
-                <>
-                  <strong>Temporary local editor.</strong> Collaboration and
-                  saving are unavailable. Edits are lost when you refresh or
-                  close the page.
-                </>
-              )}
+              <strong>Automatic saving:</strong> Wait for the Saved indicator
+              before leaving. If saving fails, copy your code and keep this page
+              open.
             </span>
           </div>
-          {import.meta.env.DEV && status === 'disconnected' && (
+          {status === 'disconnected' && (
             <div className="connection-help" role="status">
-              Can’t reach collaboration. Copy any unsaved code, restart{' '}
-              <code>npm run dev</code>, and open{' '}
-              <code>http://localhost:5173</code> in both tabs.
+              {message ||
+                'Cannot reach collaboration. Check your connection and workspace access.'}{' '}
+              Copy unsaved code and keep this page open while we retry.
             </div>
           )}
           <div className="workspace-toolbar">
-            <button
-              className="toolbar-button"
-              onClick={() => setShowFiles(!showFiles)}
-              aria-expanded={showFiles}
-              aria-controls="file-explorer"
-            >
-              <span aria-hidden="true">☷</span>{' '}
-              {showFiles ? 'Hide files' : 'Show files'}
-            </button>
-            <span className="toolbar-hint">Your personal scratch space</span>
+            <div className="workspace-toolbar-actions">
+              <button
+                className="toolbar-button"
+                onClick={() => setShowFiles(!showFiles)}
+                aria-expanded={showFiles}
+                aria-controls="file-explorer"
+              >
+                <span aria-hidden="true">☷</span>{' '}
+                {showFiles ? 'Hide files' : 'Show files'}
+              </button>
+              <button
+                className="toolbar-button"
+                type="button"
+                disabled={!activeFile || restoring}
+                aria-expanded={showSnapshots}
+                aria-controls="snapshot-panel"
+                onClick={() => setShowSnapshots(!showSnapshots)}
+              >
+                {showSnapshots ? 'Hide snapshots' : 'Snapshots'}
+              </button>
+            </div>
+            <span className="toolbar-hint">
+              Each file keeps its own code. Language changes highlighting.
+            </span>
           </div>
+          {showSnapshots && workspace && activeFile && (
+            <div id="snapshot-panel">
+              <SnapshotPanel
+                key={`${workspace.id}:${activeFile.id}`}
+                workspaceId={workspace.id}
+                fileId={activeFile.id}
+                fileName={activeFile.name}
+                document={document}
+                canModify={
+                  status === 'connected' && saveStatus === 'saved' && !restoring
+                }
+                onRestoring={setRestoring}
+                onClose={() => setShowSnapshots(false)}
+              />
+            </div>
+          )}
           <div className={`ide${showFiles ? '' : ' ide-files-hidden'}`}>
             <aside
               id="file-explorer"
@@ -291,37 +484,141 @@ export function App() {
                 <span aria-hidden="true">···</span>
               </div>
               <div className="project-label">
-                <span>⌄</span> FIRST WORKSPACE
+                <span>⌄</span> {workspace?.name}
               </div>
-              <div className="file-active">
-                <span className="file-type">✎</span> Scratch file{' '}
-                <span className="file-dot">●</span>
+              <div className="file-actions">
+                <button
+                  type="button"
+                  disabled={restoring}
+                  onClick={() => {
+                    setFileForm('create');
+                    setFileName('');
+                    setFilesError('');
+                  }}
+                >
+                  + New file
+                </button>
+                <button
+                  type="button"
+                  disabled={!activeFile || restoring}
+                  onClick={() => {
+                    setFileForm('rename');
+                    setFileName(activeFile?.name ?? '');
+                    setFilesError('');
+                  }}
+                >
+                  Rename
+                </button>
               </div>
-              <p className="sidebar-hint">File management is coming soon.</p>
+              {fileForm && (
+                <form
+                  className="file-form"
+                  onSubmit={(event) => void handleFileForm(event)}
+                >
+                  <label htmlFor="file-name">
+                    {fileForm === 'create' ? 'New file name' : 'Rename file'}
+                  </label>
+                  <input
+                    id="file-name"
+                    value={fileName}
+                    onChange={(event) => setFileName(event.target.value)}
+                    placeholder="e.g. main.c"
+                    maxLength={100}
+                    required
+                    autoFocus
+                    disabled={restoring}
+                  />
+                  <div>
+                    <button type="submit" disabled={fileBusy || restoring}>
+                      {fileBusy
+                        ? 'Saving...'
+                        : fileForm === 'create'
+                          ? 'Create'
+                          : 'Rename'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={fileBusy || restoring}
+                      onClick={() => setFileForm(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+              {filesError && (
+                <p className="file-error" role="alert">
+                  {filesError}
+                </p>
+              )}
+              {filesLoading && (
+                <p className="sidebar-hint" role="status">
+                  Loading files...
+                </p>
+              )}
+              <nav className="file-list" aria-label="Workspace files">
+                {files.map((file) => (
+                  <button
+                    key={file.id}
+                    type="button"
+                    disabled={restoring}
+                    className={
+                      file.id === activeFile?.id
+                        ? 'file-entry file-entry-active'
+                        : 'file-entry'
+                    }
+                    aria-current={
+                      file.id === activeFile?.id ? 'page' : undefined
+                    }
+                    onClick={() => {
+                      if (file.id !== activeFile?.id && canLeaveFile()) {
+                        setFileId(file.id);
+                        setFileForm(null);
+                      }
+                    }}
+                  >
+                    <span className="file-type" aria-hidden="true">
+                      ✎
+                    </span>
+                    <span>{file.name}</span>
+                  </button>
+                ))}
+              </nav>
             </aside>
             <section className="editor-pane" aria-label="Code editor">
               <div className="editor-tabs">
                 <div className="active-tab">
-                  <span className="file-type">✎</span> Scratch file
+                  <span className="file-type">✎</span>{' '}
+                  {activeFile?.name ?? 'Select a file'}
                 </div>
-                <label className="language-control">
-                  <span>Language</span>
-                  <select
-                    value={language}
-                    onChange={(event) => setLanguage(event.target.value)}
-                  >
-                    <option value="typescript">TypeScript</option>
-                    <option value="javascript">JavaScript</option>
-                    <option value="python">Python</option>
-                    <option value="java">Java</option>
-                    <option value="c">C</option>
-                    <option value="cpp">C++</option>
-                  </select>
-                </label>
+                <div className="editor-controls">
+                  <label className="language-control">
+                    <span>Language</span>
+                    <select
+                      title="Changes highlighting for this file; create a new file to keep separate code."
+                      value={language}
+                      onChange={(event) =>
+                        setLanguage(event.target.value as Language)
+                      }
+                    >
+                      <option value="typescript">TypeScript</option>
+                      <option value="javascript">JavaScript</option>
+                      <option value="python">Python</option>
+                      <option value="java">Java</option>
+                      <option value="c">C</option>
+                      <option value="cpp">C++</option>
+                    </select>
+                  </label>
+                </div>
               </div>
               <div className="editor-content">
+                <PresenceBar
+                  awareness={awareness}
+                  connected={status === 'connected'}
+                />
                 <div className="editor-breadcrumb">
-                  first-workspace <span>›</span> <strong>Scratch file</strong>
+                  {workspace?.name} <span>›</span>{' '}
+                  <strong>{activeFile?.name ?? 'Select a file'}</strong>
                 </div>
                 <Suspense
                   fallback={
@@ -333,14 +630,19 @@ export function App() {
                   {document ? (
                     <CodeEditor
                       document={document}
+                      awareness={awareness}
                       language={language}
-                      canSeed={status === 'connected' || status === 'local'}
+                      readOnly={restoring}
                     />
                   ) : (
                     <p className="editor-loading" role="status">
-                      {status === 'error'
-                        ? 'Unable to start the editor. Please reload the page.'
-                        : 'Preparing workspace…'}
+                      {filesError && !activeFile
+                        ? 'Unable to load files. Check the workspace setup.'
+                        : filesLoading || !activeFile
+                          ? 'Loading workspace files...'
+                          : status === 'error'
+                            ? 'Unable to start the editor. Please reload the page.'
+                            : 'Preparing workspace…'}
                     </p>
                   )}
                 </Suspense>
@@ -371,23 +673,27 @@ export function App() {
                   aria-live="polite"
                 >
                   {status === 'connected'
-                    ? 'Synced to local server'
+                    ? saveStatus === 'saved'
+                      ? 'Saved'
+                      : saveStatus === 'error'
+                        ? 'Save failed or unavailable - copy your code'
+                        : saveStatus === 'saving'
+                          ? 'Saving…'
+                          : 'Checking save status…'
                     : status === 'syncing'
                       ? 'Connected, syncing…'
                       : status === 'connecting'
                         ? 'Connecting…'
                         : status === 'error'
                           ? 'Unable to start workspace'
-                          : status === 'local'
-                            ? 'Local only'
-                            : 'Disconnected · edits remain on this page'}
+                          : 'Disconnected - edits remain on this page'}
                 </span>
               </div>
             </section>
           </div>
           <div className="workspace-caption">
             <span>MADE FOR MAKING, TOGETHER.</span>
-            <button onClick={() => setView('dashboard')}>
+            <button disabled={restoring} onClick={() => setView('dashboard')}>
               ← Back to workspaces
             </button>
           </div>

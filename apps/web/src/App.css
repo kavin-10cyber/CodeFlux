@@ -1267,3 +1267,140 @@ h3 {
     transform: rotate(-4deg);
   }
 }
+
+.auth-page {
+  padding-top: 44px;
+  padding-bottom: 64px;
+}
+
+.auth-card {
+  max-width: 480px;
+  margin: 36px auto 0;
+  padding: 36px;
+  background: #ffffff;
+  border: 1px solid #dfe4d4;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(34, 42, 29, 0.05);
+}
+
+.auth-card h1 {
+  font-size: 32px;
+  letter-spacing: -0.04em;
+  margin: 14px 0 10px;
+}
+
+.auth-card h1 em {
+  color: #91ad59;
+  font-style: normal;
+}
+
+.auth-muted {
+  color: #6b7264;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.auth-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  margin: 18px 0 20px;
+  background: #f3f5ed;
+  border-radius: 8px;
+}
+
+.auth-tab {
+  border: 0;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5b6353;
+  cursor: pointer;
+}
+
+.auth-tab.active {
+  background: #ffffff;
+  color: #222a1d;
+  box-shadow: 0 1px 4px rgba(34, 42, 29, 0.08);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2f3829;
+}
+
+.auth-form input {
+  padding: 11px 12px;
+  border: 1px solid #d5dcc7;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #fbfcf8;
+  color: #222a1d;
+}
+
+.auth-form input:focus {
+  outline: 2px solid #91ad59;
+  outline-offset: 1px;
+}
+
+.auth-form .button-primary,
+.auth-actions .button-primary {
+  justify-content: center;
+}
+
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.auth-secondary-button {
+  background: #edf2df;
+  color: #2f3829;
+  cursor: pointer;
+}
+
+.auth-secondary-button:hover {
+  background: #e1e9cc;
+}
+
+.auth-notice,
+.auth-error,
+.auth-verified {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.auth-notice {
+  background: #f5f7ef;
+  border: 1px solid #dce3cc;
+  color: #4f5944;
+}
+
+.auth-error {
+  background: #fdf2f2;
+  border: 1px solid #f0c7c7;
+  color: #8f2a2a;
+}
+
+.auth-verified {
+  background: #eff5e4;
+  border: 1px solid #cfe0ad;
+  color: #364d1f;
+}

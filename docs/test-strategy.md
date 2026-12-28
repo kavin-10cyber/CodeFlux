@@ -1,6 +1,6 @@
 # Test strategy
 
-Record actual runs in the [test execution log](test-execution-log.md), including environment, result and evidence. The local prototype has automated protocol and browser tests; authentication and persistence scenarios below remain future work.
+Record actual runs in the [test execution log](test-execution-log.md), including environment, result and evidence. Automated protocol, authentication and browser tests use mocked identity and membership services. Live multi-account authorization and persistence scenarios remain to be verified.
 
 ## Functional and access tests
 
@@ -21,4 +21,4 @@ Record actual runs in the [test execution log](test-execution-log.md), including
 
 Capture test environment, participants, network conditions, steps, expected and actual results, update-delay measurements under a defined workload, recovery behavior and known limitations. Do not claim a latency target or data durability before measuring and verifying it.
 
-Run `npm run test:collaboration` for isolated protocol, concurrency, reconnection and access-path tests. Run `npm run test:browser` for two isolated Chromium browser contexts using the actual Monaco UI and Vite proxy. The browser test uses installed Chrome or Edge on Windows, Chromium/Chrome at common Linux paths, or a Chromium executable specified by `CODEFLUX_BROWSER_PATH`. Neither test uses the user's running server or source content. The protocol tests create concurrent edits by disconnecting replicas before editing and reconnecting them; browser tests do not simulate network loss. Neither test measures production-scale performance or proves persistence.
+Run `npm run test:collaboration` for isolated protocol, concurrency, reconnection and access-path tests. Run `npm run test:workspaces` for Express workspace routes against mocked identity and database services, and `npm run test:browser` for the UI in isolated Chromium browser contexts. These mocks do not verify actual database privileges or SQL. The browser test uses installed Chrome or Edge on Windows, Chromium/Chrome at common Linux paths, or a Chromium executable specified by `CODEFLUX_BROWSER_PATH`. Neither test uses the user's running server or source content. The protocol tests create concurrent edits by disconnecting replicas before editing and reconnecting them; browser tests do not simulate network loss. No test here measures production-scale performance or proves persistence. See [workspace setup](workspace-setup.md) for the unrun SQL permission test.

@@ -2,7 +2,9 @@
 
 Node.js, Express, and TypeScript backend for Project 1433 (CodeFlux).
 
-**Current status:** The health-check server includes a development-only, unauthenticated Yjs WebSocket prototype bound to localhost. Authentication, workspace membership, persistence and Judge0 execution are not yet implemented.
+**Current status:** File-specific collaboration and persistence are implemented. The user applied the migration and reported that files work on the team project. Follow [multi-file setup](../../docs/multi-file-setup.md) and stop all old servers before migrating another environment.
+
+
 
 ## Prerequisites
 
@@ -11,10 +13,10 @@ Node.js, Express, and TypeScript backend for Project 1433 (CodeFlux).
 
 ## Environment variables
 
-Copy `.env.example` to `.env` if you want local overrides (never commit `.env`):
+If `apps/server/.env` does not already exist, copy the example file before configuring it (never overwrite an existing `.env` or commit it):
 
 ```powershell
-Copy-Item apps/server/.env.example apps/server/.env
+if (!(Test-Path apps/server/.env)) { Copy-Item apps/server/.env.example apps/server/.env }
 ```
 
 | Variable | Default | Purpose |
@@ -22,6 +24,9 @@ Copy-Item apps/server/.env.example apps/server/.env
 | `PORT` | `4000` | HTTP server port |
 | `CORS_ORIGIN` | `http://localhost:5173` | Allowed frontend origin |
 | `NODE_ENV` | `development` | Runtime environment |
+| `SUPABASE_URL` | *(empty)* | Supabase project URL. |
+| `SUPABASE_ANON_KEY` | *(empty)* | Supabase public/anon key. |
+| `SUPABASE_SECRET_KEY` | *(empty)* | Server-only Supabase secret key, required for document persistence. Never expose it to the browser or Git. |
 
 ## Running locally
 
@@ -31,9 +36,9 @@ From the repository root:
 npm run dev:server
 ```
 
-This development command enables one in-memory room at `/collaboration/sample`, restricted to the Vite origin `http://localhost:5173`. The origin check is not authentication. Never expose it to other machines or use private code. Data remains in server memory after the last connection closes and is discarded on restart. The regular `start` command does not enable this prototype, and it is disabled when `NODE_ENV=production` even if the development flag is supplied. The server binds to `127.0.0.1`.
+The server requires matching Supabase configuration, both database migrations, and a server-only Supabase secret key. See [persistence setup](../../docs/persistence-setup.md). It checks authenticated membership before issuing a 30-second, one-use ticket, then rechecks identity and membership before WebSocket upgrade. Active connections are rechecked approximately every 60 seconds; removal is not immediate. Failed checks close the socket. The browser requests a fresh ticket to reconnect. No access token is placed in the WebSocket URL.
 
-Isolated browser tests can set `DEV_COLLAB_ORIGIN` to a different HTTP `localhost` or `127.0.0.1` origin. This changes the single accepted origin for that development process and is not authentication.
+Rooms and tickets live in one server process. Encoded Yjs state is saved to Supabase after setup; unsaved edits may be lost on abrupt termination or a failed save. Use HTTPS/WSS and an exact `CORS_ORIGIN`; proxies must not log WebSocket query strings because the ticket is a credential. Multiple server replicas require shared coordination before deployment.
 
 Or build and run the compiled JavaScript:
 
@@ -47,4 +52,18 @@ npm run start --workspace=apps/server
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/health` | Returns `{ status: "ok", service: "codeflux-server", timestamp }` |
-| WebSocket | `/collaboration/sample` | Development-only, unauthenticated, in-memory shared document |
+| `GET` | `/api/auth/me` | Verifies the bearer session with Supabase Auth. |
+| `GET`, `POST` | `/api/workspaces` | Lists memberships or creates a workspace for the authenticated user. |
+| `GET` | `/api/workspaces/:id` | Returns workspace details only to members. |
+| `GET`, `POST` | `/api/workspaces/:id/members` | Lists members or adds an existing confirmed user (owner only). |
+| `GET`, `POST` | `/api/workspaces/:workspaceId/files` | Lists or creates files for a workspace member. |
+| `PATCH` | `/api/workspaces/:workspaceId/files/:fileId` | Renames a file for a workspace member. |
+| `POST` | `/api/collaboration/:workspaceId/files/:fileId/ticket` | Issues a short-lived ticket after verifying file access. |
+| `GET` | `/api/collaboration/:workspaceId/files/:fileId/status` | Returns a file's database-confirmed save status to a workspace member. |
+| WebSocket | `/collaboration/:workspaceId/:fileId?ticket=...` | Checks ticket, origin and file membership; joins the file room. |
+| `GET`, `POST` | `/api/collaboration/:workspaceId/files/:fileId/snapshots` | Lists paginated history or creates a named snapshot for a member. |
+| `GET` | `/api/collaboration/:workspaceId/files/:fileId/snapshots/:snapshotId` | Previews a snapshot belonging to that file. |
+| `POST` | `/api/collaboration/:workspaceId/files/:fileId/snapshots/:snapshotId/restore` | Creates a safety snapshot, checks for changes, and applies the restore. |
+
+See [workspace setup](../../docs/workspace-setup.md) for the migration, permissions and verification guidance.
+Snapshot storage requires [the Step 14 migration](../../docs/snapshot-setup.md); concurrent or offline edits can merge after a restore.

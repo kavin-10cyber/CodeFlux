@@ -2,7 +2,9 @@
 
 Status values: Not started, In progress, Blocked, Complete. Dates and owners are intentionally unassigned until the team agrees on them.
 
-**Next implementation task:** **Step 9 — Integrate Supabase Auth**. Steps 5–8 have local automated verification; access control and persistence are still unimplemented. The architecture decisions drafted in Step 1 remain proposed and await team confirmation. See [architecture decisions](architecture-decisions.md).
+**Next implementation task:** Step 15, live participant list, cursors and selections using Yjs Awareness.
+
+
 
 ## Phase overview
 
@@ -11,8 +13,8 @@ Status values: Not started, In progress, Blocked, Complete. Dates and owners are
 | 1 | 1–3 | Foundation: draft decisions, scaffold dev environment, document team workflow. | Foundation | In progress (ADRs await team confirmation) | Unassigned | TBD |
 | 2 | 4–5 | Single-user editor: layout shell and Monaco Editor integration. | MVP | Complete | Unassigned | TBD |
 | 3 | 6–8 | Collaboration prototype: local Yjs+Monaco binding, dev-only WebSocket sync, concurrency & reconnection testing. | MVP | Complete (local prototype only) | Unassigned | TBD |
-| 4 | 9–11 | Auth & access control: Supabase Auth, workspaces & memberships, secured WebSocket authorization. | MVP | Not started | Unassigned | TBD |
-| 5 | 12–14 | Persistence & recovery (MVP: Step 12 single-file persistence; Post-MVP: Step 13 multi-file, Step 14 snapshots). | MVP / Post-MVP | Not started | Unassigned | TBD |
+| 4 | 9-11 | Auth and access control: Supabase Auth, workspaces and secured WebSocket authorization. | MVP | Complete; live verification reported by user | Unassigned | TBD |
+| 5 | 12-14 | Persistence and recovery (MVP: Step 12; post-MVP: multi-file and snapshots). | MVP / Post-MVP | Complete; functionality verified by user | Unassigned | TBD |
 | 6 | 15 | Live presence and collaborator cursors (Yjs Awareness). | Post-MVP | Not started | Unassigned | TBD |
 | 7 | 16 | Limited single-file Judge0 code execution. | Post-MVP | Not started | Unassigned | TBD |
 | 8 | 17–19 | System testing, deployment preparation, final report and two-browser demo. | Delivery | Not started | Unassigned | TBD |
@@ -34,14 +36,14 @@ Status values: Not started, In progress, Blocked, Complete. Dates and owners are
 - [x] **Step 8:** Test concurrent edits, disconnects, reconnection and convergence; results in [test-execution-log.md](test-execution-log.md). Browser network-loss testing remains future work.
 
 ### Phase 4: Authentication and workspace access (MVP)
-- [ ] **Step 9:** Integrate Supabase Auth (register, sign in, sign out, session restore, backend JWT check).
-- [ ] **Step 10:** Implement workspaces, owners and memberships with server-side authorization.
-- [ ] **Step 11:** Secure WebSocket upgrades with auth + membership checks; remove dev-only unauthenticated sync path.
+- [x] **Step 9:** Integrate Supabase Auth, session management, protected navigation and backend token verification. User reported verified; detailed live test results were not provided.
+- [x] **Step 10:** Implement workspaces, owners and memberships with server-side authorization. User reported verified; the isolated SQL permission test remains unrun in this environment.
+- [x] **Step 11:** Secure WebSocket upgrades with auth + membership checks; remove dev-only unauthenticated sync path. The user confirmed live member and non-member checks; automated security tests use mocked services.
 
 ### Phase 5: Persistence and recovery (MVP → Post-MVP)
-- [ ] **Step 12 (MVP):** Persist Yjs state to PostgreSQL with debounced saves, flush on close/shutdown, restart recovery and visible error states.
-- [ ] **Step 13 (Post-MVP):** Add multi-file management per workspace with isolated Yjs documents.
-- [ ] **Step 14 (Post-MVP):** Add named snapshots, preview and restore with documented concurrent-edit behavior.
+- [x] **Step 12 (MVP):** Persist Yjs state with debounced saves, lifecycle flushes, recovery and save-status UI. User reported verified; isolated SQL permission tests remain unrun in this environment.
+- [x] **Step 13 (Post-MVP):** Add multi-file creation, renaming and switching per workspace with isolated Yjs documents. The user confirmed it works; detailed live test results were not provided, and isolated SQL permission tests remain unrun in this environment.
+- [x] **Step 14 (Post-MVP):** Add named snapshots, preview and restore with documented concurrent-edit behavior. User reported setup and functionality work; detailed live test results and isolated SQL permission tests were not provided.
 
 ### Phase 6: Collaboration features (Post-MVP)
 - [ ] **Step 15:** Add live participant list, cursors and selections via Yjs Awareness.
