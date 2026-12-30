@@ -10,11 +10,94 @@ const languages: Record<string, number> = {
   python: 71,
   typescript: 74,
 };
+
+function readBoundedIntEnv(
+  name: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const raw = process.env[name];
+  if (!raw || !/^\d+$/.test(raw.trim())) return fallback;
+  return Math.min(Math.max(Number(raw.trim()), min), max);
+}
+
+const maxConcurrent = readBoundedIntEnv('JUDGE0_MAX_CONCURRENT', 4, 1, 200);
+const maxQueue = readBoundedIntEnv('JUDGE0_MAX_QUEUE', 25, 0, 500);
+const queueWaitMs = readBoundedIntEnv(
+  'JUDGE0_QUEUE_WAIT_MS',
+  15_000,
+  500,
+  60_000,
+);
+const maxRunsPerMinute = readBoundedIntEnv(
+  'JUDGE0_MAX_RUNS_PER_MIN',
+  10,
+  1,
+  120,
+);
+const pollIntervalsMs = [400, 700, 1000, 1500];
+
 const activeUsers = new Set<string>();
 const recentRuns = new Map<string, number[]>();
-const maxConcurrent = 4;
 const maxSourceBytes = 32 * 1024;
 const maxInputBytes = 8 * 1024;
+
+type Waiter = {
+  resolve: (acquired: boolean) => void;
+  cleanup: () => void;
+};
+
+let activeRunning = 0;
+const waitQueue: Waiter[] = [];
+
+function acquireSlot(signal: AbortSignal): Promise<boolean> {
+  if (activeRunning < maxConcurrent) {
+    activeRunning++;
+    return Promise.resolve(true);
+  }
+  if (waitQueue.length >= maxQueue) {
+    return Promise.resolve(false);
+  }
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (acquired: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      const index = waitQueue.indexOf(waiter);
+      if (index !== -1) waitQueue.splice(index, 1);
+      resolve(acquired);
+    };
+    const onAbort = () => finish(false);
+    const timer = setTimeout(() => finish(false), queueWaitMs);
+    const waiter: Waiter = {
+      resolve: (acquired) => finish(acquired),
+      cleanup: () => finish(false),
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    waitQueue.push(waiter);
+  });
+}
+
+function releaseSlot(): void {
+  const next = waitQueue.shift();
+  if (next) {
+    next.resolve(true);
+  } else {
+    activeRunning = Math.max(0, activeRunning - 1);
+  }
+}
+
+export function getExecutionStats() {
+  return {
+    active: activeRunning,
+    queued: waitQueue.length,
+    maxConcurrent,
+    maxQueue,
+  };
+}
 
 async function readJson(response: Response): Promise<unknown> {
   if (!response.body) throw new Error('Empty response');
@@ -96,17 +179,43 @@ export function createExecutionHandler(): RequestHandler {
     );
     if (
       activeUsers.has(userId) ||
-      times.length >= 10 ||
-      activeUsers.size >= maxConcurrent ||
+      times.length >= maxRunsPerMinute ||
       recentRuns.size >= 10_000
     ) {
       return void res
         .status(429)
         .json({ error: 'Execution limit reached. Please wait and try again.' });
     }
-    times.push(now);
-    recentRuns.set(userId, times);
+    if (activeRunning >= maxConcurrent && waitQueue.length >= maxQueue) {
+      return void res.status(429).json({
+        error: 'Execution queue is busy. Please wait a moment and try again.',
+      });
+    }
+
     activeUsers.add(userId);
+    const queueAbort = new AbortController();
+    const onQueueClose = () => {
+      if (!res.writableEnded) queueAbort.abort();
+    };
+    res.on('close', onQueueClose);
+    let slotAcquired = false;
+    try {
+      slotAcquired = await acquireSlot(queueAbort.signal);
+    } finally {
+      res.off('close', onQueueClose);
+    }
+    if (!slotAcquired) {
+      activeUsers.delete(userId);
+      if (!res.headersSent && !res.destroyed && !queueAbort.signal.aborted) {
+        res.status(429).json({
+          error: 'Execution queue is busy. Please wait and try again.',
+        });
+      }
+      return;
+    }
+
+    times.push(Date.now());
+    recentRuns.set(userId, times);
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 35_000);
     const onClose = () => {
@@ -158,8 +267,12 @@ export function createExecutionHandler(): RequestHandler {
         !/^[a-zA-Z0-9_-]{1,128}$/.test(submitted.token)
       )
         throw new Error('Invalid provider token');
+      let pollAttempt = 0;
       while (!abort.signal.aborted) {
-        await sleep(800, undefined, { signal: abort.signal });
+        const waitMs =
+          pollIntervalsMs[Math.min(pollAttempt, pollIntervalsMs.length - 1)];
+        pollAttempt++;
+        await sleep(waitMs, undefined, { signal: abort.signal });
         const response = await fetch(
           `${base}/submissions/${encodeURIComponent(submitted.token)}?base64_encoded=true&fields=status,stdout,stderr,compile_output,message,time,memory`,
           { headers, redirect: 'error', signal: abort.signal },
@@ -205,6 +318,7 @@ export function createExecutionHandler(): RequestHandler {
       clearTimeout(timer);
       res.off('close', onClose);
       activeUsers.delete(userId);
+      releaseSlot();
     }
   };
 }

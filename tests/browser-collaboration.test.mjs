@@ -659,6 +659,40 @@ test(
         .locator('.yRemoteSelection')
         .first()
         .waitFor({ timeout: 15000 });
+      const editorBox = await pages[0].locator('.editor-content').boundingBox();
+      const runBox = await pages[0]
+        .getByRole('button', { name: 'Run code' })
+        .boundingBox();
+      assert.ok(
+        editorBox && runBox && runBox.x >= editorBox.x + editorBox.width - 1,
+        'run controls should sit beside the editor on desktop',
+      );
+      assert.ok(
+        runBox.y < editorBox.y + editorBox.height,
+        'the run button should be visible alongside the editor',
+      );
+      const outputToggle = pages[0].getByRole('button', {
+        name: /Run & output/,
+      });
+      await outputToggle.click();
+      assert.equal(await outputToggle.getAttribute('aria-expanded'), 'false');
+      await outputToggle.click();
+      assert.equal(await outputToggle.getAttribute('aria-expanded'), 'true');
+      await pages[0].setViewportSize({ width: 390, height: 844 });
+      assert.equal(
+        await pages[0].evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+        true,
+        'the editor should fit a mobile viewport without horizontal page scrolling',
+      );
+      assert.equal(
+        await pages[0].getByRole('button', { name: 'Run code' }).isVisible(),
+        true,
+      );
+      await pages[0].setViewportSize({ width: 1280, height: 720 });
       await pages[0].getByLabel(/Standard input/).fill('sample input');
       await pages[0].getByRole('button', { name: 'Run code' }).click();
       await pages[0]

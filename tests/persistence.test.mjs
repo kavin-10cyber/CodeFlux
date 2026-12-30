@@ -238,6 +238,29 @@ test(
       assert.equal(persisted.getText('content').toString(), 'shutdown flush');
       persisted.destroy();
       directRoom.doc.destroy();
+
+      // Verify idle room eviction frees memory and reloads cleanly from storage.
+      const evictStore = new DocumentStore(
+        `http://127.0.0.1:${mock.address().port}`,
+        'sb_secret_test',
+        { idleEvictMs: 80 },
+      );
+      const evictFileId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+      const evictRoom = await evictStore.getRoom(directId, evictFileId);
+      evictRoom.doc.getText('content').insert(0, 'evict and reload');
+      await evictStore.flushIfIdle(directId, evictFileId);
+      await until(
+        () => evictStore.stats().activeRooms === 0,
+        'idle room evicted',
+      );
+      const reloadedRoom = await evictStore.getRoom(directId, evictFileId);
+      assert.notEqual(reloadedRoom.doc, evictRoom.doc);
+      assert.equal(
+        reloadedRoom.doc.getText('content').toString(),
+        'evict and reload',
+      );
+      await evictStore.shutdown();
+      reloadedRoom.doc.destroy();
     } finally {
       clients.forEach(({ doc, provider }) => {
         provider.destroy();

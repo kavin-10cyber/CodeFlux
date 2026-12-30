@@ -140,13 +140,30 @@ export function WorkspaceDashboard({ onHome, onOpen }: Props) {
   return (
     <div className="dashboard-layout">
       <aside className="dashboard-sidebar" aria-label="Dashboard navigation">
-        <div className="sidebar-intro"><span className="sidebar-intro-icon" aria-hidden="true">&lt;/&gt;</span><span><strong>Your space</strong><small>Build better together</small></span></div>
+        <div className="sidebar-intro">
+          <span className="sidebar-intro-icon" aria-hidden="true">
+            &lt;/&gt;
+          </span>
+          <span>
+            <strong>Your space</strong>
+            <small>Build better together</small>
+          </span>
+        </div>
         <span className="dashboard-sidebar-label">NAVIGATION</span>
-        <span className="dashboard-nav-active" aria-current="page"><span aria-hidden="true">▤</span> Workspaces <span className="sidebar-nav-count">{loading ? '–' : workspaces.length}</span></span>
+        <span className="dashboard-nav-active" aria-current="page">
+          <span aria-hidden="true">▤</span> Workspaces{' '}
+          <span className="sidebar-nav-count">
+            {loading ? '–' : workspaces.length}
+          </span>
+        </span>
         <button type="button" onClick={onHome}>
           ← &nbsp; Home
         </button>
-        <div className="sidebar-note"><span aria-hidden="true">✦</span><strong>Made for teamwork</strong><p>Open a workspace to create and collaborate.</p></div>
+        <div className="sidebar-note">
+          <span aria-hidden="true">✦</span>
+          <strong>Made for teamwork</strong>
+          <p>Open a workspace to create and collaborate.</p>
+        </div>
       </aside>
       <main className="dashboard page-width">
         <div className="breadcrumbs">

@@ -186,3 +186,102 @@ test(
     }
   },
 );
+
+test(
+  'execution queue serializes excess concurrent runs and rejects overflow',
+  { timeout: 60000 },
+  async () => {
+    let activeJudge0 = 0;
+    let peakJudge0 = 0;
+    let submittedCount = 0;
+    const mock = createServer(async (req, res) => {
+      const send = (status, body) => {
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(body));
+      };
+      if (req.url === '/auth/v1/user') {
+        const token = (req.headers.authorization ?? '').replace('Bearer ', '');
+        return token.startsWith('user-') ? send(200, { id: token }) : send(401, {});
+      }
+      if (req.url === '/rest/v1/rpc/codeflux_file_details') {
+        return send(200, [{ id: file, workspace_id: workspace }]);
+      }
+      if (req.url.startsWith('/submissions?') && req.method === 'POST') {
+        submittedCount++;
+        activeJudge0++;
+        peakJudge0 = Math.max(peakJudge0, activeJudge0);
+        const token = `job-${submittedCount}`;
+        return send(201, { token });
+      }
+      if (req.url.startsWith('/submissions/job-')) {
+        activeJudge0 = Math.max(0, activeJudge0 - 1);
+        return send(200, {
+          status: { id: 3, description: 'Accepted' },
+          stdout: encode('ok'),
+          stderr: null,
+          compile_output: null,
+          message: null,
+          time: '0.01',
+          memory: 512,
+        });
+      }
+      send(404, {});
+    });
+    await new Promise((resolve) => mock.listen(0, '127.0.0.1', resolve));
+    const free = createServer();
+    await new Promise((resolve) => free.listen(0, '127.0.0.1', resolve));
+    const port = free.address().port;
+    await new Promise((resolve) => free.close(resolve));
+    const server = spawn(process.execPath, ['apps/server/dist/index.js'], {
+      env: {
+        ...process.env,
+        PORT: String(port),
+        CORS_ORIGIN: 'http://localhost:5173',
+        SUPABASE_URL: `http://127.0.0.1:${mock.address().port}`,
+        SUPABASE_ANON_KEY: 'public-key',
+        SUPABASE_SECRET_KEY: 'sb_secret_test',
+        JUDGE0_URL: `http://127.0.0.1:${mock.address().port}`,
+        JUDGE0_MAX_CONCURRENT: '1',
+        JUDGE0_MAX_QUEUE: '1',
+        JUDGE0_QUEUE_WAIT_MS: '5000',
+      },
+      stdio: 'ignore',
+    });
+    const base = `http://127.0.0.1:${port}`;
+    const run = (user) =>
+      fetch(`${base}/api/collaboration/${workspace}/files/${file}/execute`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${user}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          source: 'print("ok")',
+          language: 'python',
+          stdin: '',
+        }),
+      });
+    try {
+      for (let i = 0; i < 200; i++) {
+        try {
+          if ((await fetch(`${base}/api/health`)).ok) break;
+        } catch {
+          // Wait for server startup.
+        }
+        await delay(50);
+      }
+      const results = await Promise.all([
+        run('user-1'),
+        run('user-2'),
+        run('user-3'),
+      ]);
+      const statuses = results.map((r) => r.status).sort();
+      assert.deepEqual(statuses, [200, 200, 429]);
+      assert.equal(submittedCount, 2);
+      assert.equal(peakJudge0, 1);
+    } finally {
+      server.kill();
+      await new Promise((resolve) => mock.close(resolve));
+    }
+  },
+);

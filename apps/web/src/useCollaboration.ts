@@ -8,8 +8,11 @@ export type ConnectionStatus =
   'connecting' | 'syncing' | 'connected' | 'disconnected' | 'error';
 export type SaveStatus = 'checking' | 'saving' | 'saved' | 'error';
 const apiBase = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
-const maxCachedFiles = 3;
-const cacheLifetime = 60_000;
+const maxCachedFiles = 1;
+const cacheLifetime = 30_000;
+const saveCheckDebounceMs = 2200;
+const savePollRetryMs = 2000;
+const maxSaveErrorBackoffMs = 15_000;
 type CachedFile = {
   doc: Doc;
   provider: WebsocketProvider;
@@ -65,14 +68,33 @@ export function useCollaboration(
     let retry: ReturnType<typeof setTimeout> | undefined;
     let poll: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
+    let saveFailures = 0;
     let generation = 0;
+    let cachedHashGeneration = -1;
+    let cachedLocalHash = '';
     let synced = false;
     let confirmedSaved = false;
+    let checkInFlight = false;
     const controller = new AbortController();
+    const clearSaveTimer = () => {
+      if (poll) {
+        clearTimeout(poll);
+        poll = undefined;
+      }
+    };
+    const scheduleSaveCheck = (delayMs: number) => {
+      if (cancelled || !synced) return;
+      clearSaveTimer();
+      poll = setTimeout(() => {
+        poll = undefined;
+        void checkSave();
+      }, delayMs);
+    };
     const onStatus = ({ status: connection }: { status: string }) => {
       if (connection !== 'connected') {
         synced = false;
         confirmedSaved = false;
+        clearSaveTimer();
       }
       if (!cancelled)
         setStatus(
@@ -85,7 +107,10 @@ export function useCollaboration(
     };
     const onSync = (isSynced: boolean) => {
       synced = isSynced;
-      if (!isSynced) confirmedSaved = false;
+      if (!isSynced) {
+        confirmedSaved = false;
+        clearSaveTimer();
+      }
       if (isSynced) setMessage('');
       if (!cancelled)
         setStatus((current) =>
@@ -95,17 +120,41 @@ export function useCollaboration(
               ? 'syncing'
               : current,
         );
-      if (isSynced) attempts = 0;
-      // The provider's sync event confirms network synchronization, not saving.
-      if (isSynced) void checkSave();
+      if (isSynced) {
+        attempts = 0;
+        saveFailures = 0;
+        // The provider's sync event confirms network synchronization, not saving.
+        void checkSave();
+      }
     };
     const onUpdate = () => {
       generation++;
       confirmedSaved = false;
       if (!cancelled) setSaveStatus('saving');
+      if (synced) scheduleSaveCheck(saveCheckDebounceMs);
     };
+    async function computeLocalHash(currentGeneration: number): Promise<string> {
+      if (cachedHashGeneration === currentGeneration && cachedLocalHash) {
+        return cachedLocalHash;
+      }
+      const Y = await import('yjs');
+      const bytes = Y.encodeStateAsUpdate(doc!);
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        bytes as BufferSource,
+      );
+      const localHash = Array.from(new Uint8Array(digest), (value) =>
+        value.toString(16).padStart(2, '0'),
+      ).join('');
+      if (generation === currentGeneration) {
+        cachedHashGeneration = currentGeneration;
+        cachedLocalHash = localHash;
+      }
+      return localHash;
+    }
     async function checkSave() {
-      if (cancelled || !doc || !synced) return;
+      if (cancelled || !doc || !synced || checkInFlight) return;
+      checkInFlight = true;
       const currentGeneration = generation;
       try {
         const client = await getAuthClient();
@@ -129,37 +178,44 @@ export function useCollaboration(
           typeof result.savedHash !== 'string'
         )
           throw new Error('Invalid save status');
-        const Y = await import('yjs');
-        const bytes = Y.encodeStateAsUpdate(doc);
-        const digest = await crypto.subtle.digest(
-          'SHA-256',
-          bytes as BufferSource,
-        );
-        const localHash = Array.from(new Uint8Array(digest), (value) =>
-          value.toString(16).padStart(2, '0'),
-        ).join('');
+        saveFailures = 0;
         if (!cancelled && synced && generation === currentGeneration) {
-          confirmedSaved =
-            result.state === 'saved' && result.savedHash === localHash;
-          setSaveStatus(
-            result.state === 'error'
-              ? 'error'
-              : result.state === 'saved' && result.savedHash === localHash
-                ? 'saved'
-                : 'saving',
-          );
+          if (result.state === 'error') {
+            confirmedSaved = false;
+            setSaveStatus('error');
+            scheduleSaveCheck(savePollRetryMs);
+          } else if (result.state === 'saving') {
+            confirmedSaved = false;
+            setSaveStatus('saving');
+            scheduleSaveCheck(savePollRetryMs);
+          } else {
+            const localHash = await computeLocalHash(currentGeneration);
+            if (!cancelled && synced && generation === currentGeneration) {
+              const matches = result.savedHash === localHash;
+              confirmedSaved = matches;
+              setSaveStatus(matches ? 'saved' : 'saving');
+              if (!matches) {
+                scheduleSaveCheck(savePollRetryMs);
+              }
+            }
+          }
+        } else if (!cancelled && synced) {
+          scheduleSaveCheck(saveCheckDebounceMs);
         }
       } catch {
         if (!cancelled) {
           confirmedSaved = false;
           setSaveStatus('error');
+          const backoff = Math.min(
+            savePollRetryMs * 2 ** saveFailures++,
+            maxSaveErrorBackoffMs,
+          );
+          scheduleSaveCheck(backoff);
         }
+      } finally {
+        checkInFlight = false;
       }
     }
-    const pollSave = async () => {
-      await checkSave();
-      if (!cancelled) poll = setTimeout(() => void pollSave(), 2500);
-    };
     const schedule = () => {
       if (cancelled) return;
       setStatus('disconnected');
@@ -230,7 +286,7 @@ export function useCollaboration(
             setStatus('connected');
             setSaveStatus(confirmedSaved ? 'saved' : 'checking');
             setMessage('');
-            void pollSave();
+            if (!confirmedSaved) void checkSave();
             return;
           }
           disposeCachedFile(cached);
@@ -265,7 +321,6 @@ export function useCollaboration(
         provider.on('status', onStatus);
         provider.on('sync', onSync);
         provider.on('closed', schedule);
-        void pollSave();
         await connect();
       } catch {
         if (!cancelled) setStatus('error');

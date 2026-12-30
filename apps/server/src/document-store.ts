@@ -1,10 +1,20 @@
-﻿import { createHash } from 'node:crypto';
-import { getYDoc, type WSSharedDoc } from '@y/websocket-server/utils';
+import { createHash } from 'node:crypto';
+import { docs, getYDoc, type WSSharedDoc } from '@y/websocket-server/utils';
 import * as Y from 'yjs';
 
 const maxDocumentBytes = 5 * 1024 * 1024;
+const defaultIdleEvictMs = 5 * 60 * 1000;
+const maxRetryBackoffMs = 30_000;
+
+function readIdleEvictMs(): number {
+  const raw = process.env.ROOM_IDLE_TTL_MS;
+  if (!raw || !/^\d+$/.test(raw.trim())) return defaultIdleEvictMs;
+  return Math.min(Math.max(Number(raw.trim()), 1_000), 24 * 60 * 60 * 1000);
+}
+
 type Room = {
   doc: WSSharedDoc;
+  docName: string;
   workspaceId: string;
   fileId: string;
   databaseVersion: number;
@@ -12,7 +22,10 @@ type Room = {
   savedGeneration: number;
   savedHash: string;
   dirtySince: number | null;
+  consecutiveFailures: number;
   timer?: ReturnType<typeof setTimeout>;
+  evictionTimer?: ReturnType<typeof setTimeout>;
+  onUpdate: () => void;
   inFlight?: Promise<void>;
   failed: boolean;
 };
@@ -51,10 +64,14 @@ export class DocumentStore {
   private rooms = new Map<string, Room>();
   private loading = new Map<string, Promise<Room>>();
   private stopping = false;
+  private idleEvictMs: number;
   constructor(
     private url: string,
     private serviceKey: string,
-  ) {}
+    options: { idleEvictMs?: number } = {},
+  ) {
+    this.idleEvictMs = options.idleEvictMs ?? readIdleEvictMs();
+  }
 
   private async rpc(name: string, args: object): Promise<unknown> {
     if (!this.url || !this.serviceKey)
@@ -75,10 +92,67 @@ export class DocumentStore {
     return response.json() as Promise<unknown>;
   }
 
+  private cancelEvictionTimer(room: Room): void {
+    if (room.evictionTimer) {
+      clearTimeout(room.evictionTimer);
+      room.evictionTimer = undefined;
+    }
+  }
+
+  cancelEviction(workspaceId: string, fileId: string): void {
+    const room = this.rooms.get(`${workspaceId}:${fileId}`);
+    if (room) this.cancelEvictionTimer(room);
+  }
+
+  private scheduleEviction(key: string, room: Room): void {
+    if (
+      this.stopping ||
+      room.doc.conns.size > 0 ||
+      room.inFlight ||
+      room.failed ||
+      room.savedGeneration !== room.generation
+    ) {
+      return;
+    }
+    this.cancelEvictionTimer(room);
+    room.evictionTimer = setTimeout(() => {
+      room.evictionTimer = undefined;
+      this.evict(key, room);
+    }, this.idleEvictMs);
+    room.evictionTimer.unref();
+  }
+
+  private evict(key: string, room: Room): void {
+    if (
+      this.stopping ||
+      this.rooms.get(key) !== room ||
+      room.doc.conns.size > 0 ||
+      room.inFlight ||
+      room.failed ||
+      room.savedGeneration !== room.generation
+    ) {
+      return;
+    }
+    if (room.timer) {
+      clearTimeout(room.timer);
+      room.timer = undefined;
+    }
+    this.cancelEvictionTimer(room);
+    room.doc.off('update', room.onUpdate);
+    this.rooms.delete(key);
+    if (docs.get(room.docName) === room.doc) {
+      docs.delete(room.docName);
+    }
+    room.doc.destroy();
+  }
+
   async getRoom(workspaceId: string, fileId: string): Promise<Room> {
     const key = `${workspaceId}:${fileId}`;
     const existing = this.rooms.get(key);
-    if (existing) return existing;
+    if (existing) {
+      this.cancelEvictionTimer(existing);
+      return existing;
+    }
     const pending = this.loading.get(key);
     if (pending) return pending;
     const promise = (async () => {
@@ -88,7 +162,8 @@ export class DocumentStore {
       if (!Array.isArray(rows) || rows.length > 1)
         throw new Error('Invalid stored document');
       const row = rows[0] as
-        { state_base64?: unknown; version?: unknown } | undefined;
+        | { state_base64?: unknown; version?: unknown }
+        | undefined;
       if (
         row &&
         (typeof row.state_base64 !== 'string' ||
@@ -109,10 +184,12 @@ export class DocumentStore {
           validation.destroy();
         }
       }
-      const doc = getYDoc(`workspace:${workspaceId}:file:${fileId}`);
+      const docName = `workspace:${workspaceId}:file:${fileId}`;
+      const doc = getYDoc(docName);
       if (validatedState) Y.applyUpdate(doc, validatedState);
       const room: Room = {
         doc,
+        docName,
         workspaceId,
         fileId,
         databaseVersion: row ? (row.version as number) : 0,
@@ -120,13 +197,16 @@ export class DocumentStore {
         savedGeneration: 0,
         savedHash: hash(Y.encodeStateAsUpdate(doc)),
         dirtySince: null,
+        consecutiveFailures: 0,
         failed: false,
+        onUpdate: () => {
+          room.generation++;
+          room.dirtySince ??= Date.now();
+          this.cancelEvictionTimer(room);
+          this.schedule(room);
+        },
       };
-      doc.on('update', () => {
-        room.generation++;
-        room.dirtySince ??= Date.now();
-        this.schedule(room);
-      });
+      doc.on('update', room.onUpdate);
       this.rooms.set(key, room);
       return room;
     })();
@@ -141,6 +221,17 @@ export class DocumentStore {
   private schedule(room: Room) {
     if (this.stopping) return;
     if (room.timer) clearTimeout(room.timer);
+    if (room.failed && room.consecutiveFailures > 0) {
+      const delayMs = Math.min(
+        2000 * 2 ** (room.consecutiveFailures - 1),
+        maxRetryBackoffMs,
+      );
+      room.timer = setTimeout(() => {
+        room.timer = undefined;
+        void this.flush(room);
+      }, delayMs);
+      return;
+    }
     const maxWait = Math.max(
       0,
       10_000 - (Date.now() - (room.dirtySince ?? Date.now())),
@@ -188,10 +279,12 @@ export class DocumentStore {
         room.savedGeneration = generation;
         room.savedHash = hash(bytes);
         room.failed = false;
+        room.consecutiveFailures = 0;
         room.dirtySince =
           room.savedGeneration === room.generation ? null : Date.now();
       } catch {
         room.failed = true;
+        room.consecutiveFailures++;
         console.error(
           'Could not save a workspace document; retaining its in-memory changes.',
         );
@@ -205,6 +298,8 @@ export class DocumentStore {
         room.dirtySince = Date.now();
       }
       this.schedule(room);
+    } else if (room.doc.conns.size === 0 && !this.stopping) {
+      this.scheduleEviction(`${room.workspaceId}:${room.fileId}`, room);
     }
   }
 
@@ -217,6 +312,16 @@ export class DocumentStore {
           : 'saving',
       savedHash: room.savedHash,
     };
+  }
+
+  stats(): { activeRooms: number; dirtyRooms: number; failedRooms: number } {
+    let dirtyRooms = 0;
+    let failedRooms = 0;
+    for (const room of this.rooms.values()) {
+      if (room.failed) failedRooms++;
+      else if (room.savedGeneration !== room.generation) dirtyRooms++;
+    }
+    return { activeRooms: this.rooms.size, dirtyRooms, failedRooms };
   }
 
   capture(room: Room): { state: Uint8Array; hash: string } {
@@ -314,13 +419,20 @@ export class DocumentStore {
     return !room.failed && room.savedGeneration >= generation;
   }
   async flushIfIdle(workspaceId: string, fileId: string): Promise<void> {
-    const room = this.rooms.get(`${workspaceId}:${fileId}`);
-    if (room && room.doc.conns.size === 0) await this.flush(room);
+    const key = `${workspaceId}:${fileId}`;
+    const room = this.rooms.get(key);
+    if (!room || room.doc.conns.size > 0) return;
+    await this.flush(room);
+    if (room.doc.conns.size === 0) {
+      this.scheduleEviction(key, room);
+    }
   }
   async shutdown(): Promise<boolean> {
     this.stopping = true;
-    for (const room of this.rooms.values())
+    for (const room of this.rooms.values()) {
       if (room.timer) clearTimeout(room.timer);
+      this.cancelEvictionTimer(room);
+    }
     await Promise.all([...this.rooms.values()].map((room) => this.flush(room)));
     await Promise.all(
       [...this.rooms.values()]

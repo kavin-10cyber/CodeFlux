@@ -1,4 +1,5 @@
-﻿import 'dotenv/config';
+import 'dotenv/config';
+import { createServer } from 'node:http';
 import cors from 'cors';
 import express, { type Request, type Response } from 'express';
 import { createWorkspaceRouter } from './workspaces.js';
@@ -11,20 +12,53 @@ import {
 
 const port = Number(process.env.PORT ?? 4000);
 const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+const apiRateLimitPerMin = (() => {
+  const raw = process.env.API_RATE_LIMIT_PER_MIN;
+  if (!raw || !/^\d+$/.test(raw.trim())) return 600;
+  return Math.min(Math.max(Number(raw.trim()), 0), 100_000);
+})();
+
+const apiRateWindows = new Map<string, number[]>();
 const app = express();
 app.use(cors({ origin: corsOrigin }));
+app.use('/api', (req: Request, res: Response, next) => {
+  if (apiRateLimitPerMin <= 0 || req.path === '/health') {
+    next();
+    return;
+  }
+  const now = Date.now();
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  if (apiRateWindows.size >= 10_000) {
+    for (const [entryKey, times] of apiRateWindows) {
+      if (!times.some((time) => now - time < 60_000)) {
+        apiRateWindows.delete(entryKey);
+      }
+    }
+    if (apiRateWindows.size >= 10_000 && !apiRateWindows.has(key)) {
+      res.status(429).set('Retry-After', '10').json({
+        error: 'Server is busy. Please try again shortly.',
+      });
+      return;
+    }
+  }
+  const times = (apiRateWindows.get(key) ?? []).filter(
+    (time) => now - time < 60_000,
+  );
+  if (times.length >= apiRateLimitPerMin) {
+    res.status(429).set('Retry-After', '10').json({
+      error: 'Too many requests. Please slow down and try again.',
+    });
+    return;
+  }
+  times.push(now);
+  apiRateWindows.set(key, times);
+  next();
+});
 app.use('/api/collaboration', express.json({ limit: '96kb' }));
 app.use(express.json({ limit: '16kb' }));
 const authConfig = getSupabaseAuthConfig();
 const requireAuth = createRequireAuth(authConfig);
 app.use('/api/workspaces', createWorkspaceRouter(authConfig, requireAuth));
-app.get('/api/health', (_req: Request, res: Response) => {
-  res.status(200).json({
-    status: 'ok',
-    service: 'codeflux-server',
-    timestamp: new Date().toISOString(),
-  });
-});
 app.get(
   '/api/auth/me',
   requireAuth,
@@ -32,9 +66,7 @@ app.get(
     res.status(200).json({ user: req.user });
   },
 );
-const server = process.env.HOST
-  ? app.listen(port, process.env.HOST, onListening)
-  : app.listen(port, onListening);
+const server = createServer(app);
 const collaboration = createCollaboration(
   server,
   authConfig,
@@ -42,6 +74,22 @@ const collaboration = createCollaboration(
   corsOrigin,
 );
 app.use('/api/collaboration', collaboration.router);
+app.get('/api/health', (_req: Request, res: Response) => {
+  const memory = process.memoryUsage();
+  res.status(200).json({
+    status: 'ok',
+    service: 'codeflux-server',
+    timestamp: new Date().toISOString(),
+    uptimeSeconds: Math.floor(process.uptime()),
+    memoryMb: Math.round(memory.rss / (1024 * 1024)),
+    collaboration: collaboration.stats(),
+  });
+});
+if (process.env.HOST) {
+  server.listen(port, process.env.HOST, onListening);
+} else {
+  server.listen(port, onListening);
+}
 function onListening(): void {
   console.log(`CodeFlux server listening on http://localhost:${port}`);
 }

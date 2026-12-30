@@ -1,4 +1,4 @@
-﻿import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { Server, IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Router, type RequestHandler } from 'express';
@@ -11,11 +11,58 @@ import {
   type SupabaseAuthConfig,
 } from './auth.js';
 import { DocumentStore } from './document-store.js';
-import { createExecutionHandler } from './execution.js';
+import { createExecutionHandler, getExecutionStats } from './execution.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ticketLifetime = 30_000;
 const recheckInterval = 60_000;
+const maxAccessCacheSize = 10_000;
+
+function readPositiveIntEnv(name: string, fallback: number, max: number): number {
+  const raw = process.env[name];
+  if (!raw || !/^\d+$/.test(raw.trim())) return fallback;
+  return Math.min(Math.max(Number(raw.trim()), 0), max);
+}
+
+const accessCacheTtlMs = readPositiveIntEnv(
+  'ACCESS_CACHE_TTL_MS',
+  20_000,
+  120_000,
+);
+const ticketRateLimitPerMin = readPositiveIntEnv(
+  'TICKET_RATE_LIMIT_PER_MIN',
+  60,
+  600,
+);
+
+function hashAccessKey(token: string, workspaceId: string, fileId: string): string {
+  return createHash('sha256')
+    .update(token)
+    .update(':')
+    .update(workspaceId)
+    .update(':')
+    .update(fileId)
+    .digest('hex');
+}
+
+function createWindowLimiter(maxPerMin: number): (key: string) => boolean {
+  const windows = new Map<string, number[]>();
+  return (key: string) => {
+    if (maxPerMin <= 0) return true;
+    const now = Date.now();
+    if (windows.size >= 10_000) {
+      for (const [entryKey, times] of windows) {
+        if (!times.some((time) => now - time < 60_000)) windows.delete(entryKey);
+      }
+      if (windows.size >= 10_000) return false;
+    }
+    const times = (windows.get(key) ?? []).filter((time) => now - time < 60_000);
+    if (times.length >= maxPerMin) return false;
+    times.push(now);
+    windows.set(key, times);
+    return true;
+  };
+}
 type Ticket = {
   workspaceId: string;
   fileId: string;
@@ -30,6 +77,8 @@ export function createCollaboration(
   allowedOrigin: string,
 ) {
   const tickets = new Map<string, Ticket>();
+  const accessCache = new Map<string, number>();
+  const allowTicketRequest = createWindowLimiter(ticketRateLimitPerMin);
   const documents = new DocumentStore(
     config.url,
     (
@@ -49,7 +98,19 @@ export function createCollaboration(
     workspaceId: string,
     fileId: string,
     identityVerified = false,
+    useCache = false,
   ): Promise<boolean> {
+    const cacheKey =
+      useCache && accessCacheTtlMs > 0
+        ? hashAccessKey(token, workspaceId, fileId)
+        : '';
+    if (cacheKey) {
+      const expires = accessCache.get(cacheKey);
+      if (expires && expires > Date.now()) {
+        return true;
+      }
+      if (expires) accessCache.delete(cacheKey);
+    }
     try {
       const [user, response] = await Promise.all([
         identityVerified
@@ -71,12 +132,26 @@ export function createCollaboration(
       ]);
       if (!user || !response.ok) return false;
       const rows: unknown = await response.json();
-      return (
+      const allowed =
         Array.isArray(rows) &&
         rows.length === 1 &&
         rows[0]?.id === fileId &&
-        rows[0]?.workspace_id === workspaceId
-      );
+        rows[0]?.workspace_id === workspaceId;
+      if (allowed && cacheKey) {
+        const now = Date.now();
+        if (accessCache.size >= maxAccessCacheSize) {
+          for (const [key, expires] of accessCache) {
+            if (expires <= now) accessCache.delete(key);
+          }
+          while (accessCache.size >= maxAccessCacheSize) {
+            const oldest = accessCache.keys().next().value;
+            if (!oldest) break;
+            accessCache.delete(oldest);
+          }
+        }
+        accessCache.set(cacheKey, now + accessCacheTtlMs);
+      }
+      return allowed;
     } catch {
       return false;
     }
@@ -100,7 +175,7 @@ export function createCollaboration(
     if (
       !token ||
       !user ||
-      !(await canAccessFile(token, workspaceId, fileId, true))
+      !(await canAccessFile(token, workspaceId, fileId, true, true))
     )
       return void res
         .status(403)
@@ -345,6 +420,11 @@ export function createCollaboration(
       return void res
         .status(401)
         .json({ error: 'Invalid or expired access token.' });
+    if (!allowTicketRequest(user.id))
+      return void res
+        .status(429)
+        .set('Retry-After', '10')
+        .json({ error: 'Too many connection requests. Please wait a moment.' });
     if (!allowed)
       return void res
         .status(403)
@@ -390,7 +470,7 @@ export function createCollaboration(
           : '';
       if (!uuid.test(workspaceId) || !uuid.test(fileId))
         return void res.status(400).json({ error: 'Invalid workspace ID.' });
-      if (!token || !(await canAccessFile(token, workspaceId, fileId, true)))
+      if (!token || !(await canAccessFile(token, workspaceId, fileId, true, true)))
         return void res
           .status(403)
           .json({ error: 'Workspace not found or access denied.' });
@@ -455,6 +535,7 @@ export function createCollaboration(
           return;
         }
         sockets.handleUpgrade(request, socket, head, (connection) => {
+          documents.cancelEviction(workspaceId, fileId);
           setupWSConnection(connection, request, {
             docName: `workspace:${workspaceId}:file:${fileId}`,
           });
@@ -481,8 +562,15 @@ export function createCollaboration(
   );
   return {
     router,
+    stats: () => ({
+      activeSockets: sockets.clients.size,
+      activeTickets: tickets.size,
+      ...documents.stats(),
+      execution: getExecutionStats(),
+    }),
     close: async () => {
       tickets.clear();
+      accessCache.clear();
       for (const client of sockets.clients) client.terminate();
       sockets.close();
       return documents.shutdown();

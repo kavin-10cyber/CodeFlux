@@ -87,6 +87,13 @@ export function ExecutionPanel({
     }
   }
 
+  function cancelRun() {
+    controller.current?.abort();
+    controller.current = null;
+    setBusy(false);
+    setError('Execution canceled.');
+  }
+
   return (
     <div className="execution-panel">
       <p className="execution-note">
@@ -95,11 +102,25 @@ export function ExecutionPanel({
       </p>
       <form onSubmit={(event) => void run(event)}>
         <button type="submit" disabled={!enabled || busy}>
-          {busy ? 'Running…' : <><span aria-hidden="true">▶</span> Run code</>}
+          {busy ? (
+            'Running…'
+          ) : (
+            <>
+              <span aria-hidden="true">▶</span> Run code
+            </>
+          )}
         </button>
+        {busy && (
+          <button
+            type="button"
+            className="toolbar-button"
+            onClick={cancelRun}
+          >
+            Cancel
+          </button>
+        )}
         <label htmlFor="execution-input">
-          Standard input{' '}
-          <span>Optional</span>
+          Standard input <span>Optional</span>
         </label>
         <textarea
           id="execution-input"

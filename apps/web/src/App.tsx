@@ -542,8 +542,13 @@ export function App() {
                   <span className="file-count">{files.length}</span>
                 </div>
                 <div className="project-label">
-                  <span className="project-icon" aria-hidden="true">&lt;/&gt;</span>
-                  <span className="project-name">{workspace?.name}<small>Workspace files</small></span>
+                  <span className="project-icon" aria-hidden="true">
+                    &lt;/&gt;
+                  </span>
+                  <span className="project-name">
+                    {workspace?.name}
+                    <small>Workspace files</small>
+                  </span>
                 </div>
                 <div className="file-actions">
                   <button
@@ -644,7 +649,10 @@ export function App() {
                   ))}
                 </nav>
               </aside>
-              <section className={`editor-pane${showOutput ? '' : ' output-collapsed'}`} aria-label="Code editor">
+              <section
+                className={`editor-pane${showOutput ? '' : ' output-collapsed'}`}
+                aria-label="Code editor"
+              >
                 <div className="editor-tabs">
                   <div className="active-tab">
                     <span className="file-type">&lt;/&gt;</span>{' '}
